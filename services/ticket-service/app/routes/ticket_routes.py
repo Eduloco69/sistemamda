@@ -38,6 +38,11 @@ def get_tecnicos():
 def get_solicitante():
     return obtener_solicitante()
 
+@ticket_bp.route("/<int:ticket_id>/historial", methods=['GET'])
+@auth_required
+def obtener_historial(ticket_id):
+    return obtener_historial_controller(ticket_id)
+
 @ticket_bp.route("/tipoticket", methods=['GET'])
 @auth_required
 def get_tipo_ticket():

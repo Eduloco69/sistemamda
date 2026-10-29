@@ -1,213 +1,465 @@
+/* =========================================
+   CREACIÓN DE TICKETS
+========================================= */
+
 .create-ticket-page {
   flex: 1;
   display: flex;
   justify-content: center;
   align-items: flex-start;
   overflow-y: auto;
-  padding: 20px;
-  background: #f8fafc;
+  overflow-x: hidden;
+  min-height: 0;
+  padding: 24px;
+  background: #f4f5f7;
+  color: #303846;
 }
 
 .create-ticket-card {
   width: 100%;
   max-width: 1200px;
-  background: white;
-  border-radius: 18px;
-  padding: 30px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, .06);
+  margin: 0 auto;
+  padding: 28px 30px;
+  background: #ffffff;
+  border: 1px solid #e1e4e8;
+  border-radius: 9px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  box-sizing: border-box;
 }
 
+.create-ticket-card *,
+.create-ticket-card *::before,
+.create-ticket-card *::after {
+  box-sizing: border-box;
+}
+
+/* =========================================
+   TÍTULOS
+========================================= */
+
 .create-ticket-card h1 {
-  margin-bottom: 25px;
-  color: #1f2937;
+  margin: 0 0 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e7e9ed;
+  color: #25336d;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
 }
 
 .create-ticket-card h3 {
-  margin-top: 25px;
-  margin-bottom: 12px;
-  color: #374151;
+  margin: 24px 0 12px;
+  padding: 0;
+  border: none;
+  color: #303846;
+  font-size: 14px;
+  font-weight: 650;
 }
 
-/* FORMULARIO */
+/* =========================================
+   FORMULARIO
+========================================= */
 
 .create-ticket-card form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+/*
+   CORRECCIÓN PRINCIPAL:
+   El fieldset debe organizar los campos como columna.
+   Se eliminan sus estilos predeterminados del navegador.
+*/
+
+.create-ticket-fields {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+}
+
+.create-ticket-fields:disabled {
+  cursor: wait;
+}
+
+.create-ticket-fields:disabled input,
+.create-ticket-fields:disabled textarea,
+.create-ticket-fields:disabled select,
+.create-ticket-fields:disabled button {
+  cursor: not-allowed;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
 }
 
-.form-group label {
+.form-group label,
+.upload-section > label {
+  color: #4b5565;
+  font-size: 12px;
   font-weight: 600;
-  color: #374151;
 }
 
-/* INPUTS, TEXTAREA Y SELECTS */
+/* =========================================
+   INPUTS, TEXTAREA Y SELECTS
+========================================= */
 
 .create-ticket-card input,
 .create-ticket-card textarea,
 .create-ticket-card select {
   width: 100%;
-  padding: 12px 14px;
-  border: 1px solid #dbe2ea;
-  border-radius: 12px;
-  background: white;
-  color: #1f2937;
-  font-size: .95rem;
-  font-family: inherit;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #d5dae1;
+  border-radius: 5px;
   outline: none;
-  transition: .2s;
+  background: #ffffff;
+  color: #303846;
+  font-family: inherit;
+  font-size: 13px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .create-ticket-card input::placeholder,
 .create-ticket-card textarea::placeholder {
-  color: #9ca3af;
-}
-
-.create-ticket-card textarea {
-  resize: vertical;
-  min-height: 120px;
+  color: #9aa2ae;
 }
 
 .create-ticket-card input:focus,
 .create-ticket-card textarea:focus,
 .create-ticket-card select:focus {
-  border-color: #6366f1;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, .15);
+  border-color: #25336d;
+  box-shadow: 0 0 0 2px rgba(37, 51, 109, 0.09);
 }
 
-/* GRIDS */
+.create-ticket-card input:disabled,
+.create-ticket-card textarea:disabled,
+.create-ticket-card select:disabled {
+  background: #f5f6f7;
+  color: #858e9c;
+  cursor: not-allowed;
+}
+
+.create-ticket-card textarea {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+/* =========================================
+   DISTRIBUCIÓN DE CAMPOS
+========================================= */
+
+.grid-1,
+.grid-2,
+.grid-3 {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
 
 .grid-1 {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
 
 .grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
 }
 
-/* INFORMACIÓN DEL USUARIO */
+/* =========================================
+   INFORMACIÓN DEL USUARIO
+========================================= */
 
-.usuario-info {
+.usuario-info,
+.tecnico-asignado {
   display: flex;
   align-items: center;
-  min-height: 48px;
-  padding: 12px 16px;
-  border-radius: 12px;
-  background: #eef2ff;
-  border: 1px solid #c7d2fe;
-  color: #4338ca;
-  font-weight: 600;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid #dfe3eb;
+  border-left: 3px solid #25336d;
+  border-radius: 5px;
+  background: #f6f7f9;
+  color: #39445a;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
-/* ARCHIVOS */
+/* =========================================
+   CARGA DE ARCHIVOS
+========================================= */
 
 .upload-section {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
 }
 
-.upload-section label {
+.upload-section > label {
+  color: #4b5565;
+  font-size: 12px;
   font-weight: 600;
-  color: #374151;
 }
 
 .upload-section input[type="file"] {
+  width: 100%;
   padding: 10px;
-  border: 2px dashed #c7d2fe;
-  border-radius: 12px;
-  background: #f8faff;
+  border: 1px dashed #cbd1da;
+  border-radius: 5px;
+  background: #f8f9fb;
+  color: #596474;
+  font-size: 12px;
   cursor: pointer;
 }
 
-/* LISTA DE ARCHIVOS */
+.upload-section input[type="file"]:hover:not(:disabled) {
+  border-color: #25336d;
+  background: #f4f5f8;
+}
+
+.upload-section input[type="file"]:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   LISTA DE ARCHIVOS
+========================================= */
 
 .file-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
 }
 
 .file-item {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 15px;
-  background: #f8fafc;
-  border-radius: 10px;
-  padding: 10px 14px;
-  border: 1px solid #e5e7eb;
-  color: #374151;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid #e1e4e8;
+  border-radius: 5px;
+  background: #fafbfc;
+  color: #465061;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
-/* BOTÓN */
+.file-info {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.file-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #465061;
+  font-size: 12px;
+}
+
+.file-size {
+  flex-shrink: 0;
+  color: #697386;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.file-remove-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 29px;
+  height: 29px;
+  padding: 0;
+  border: 1px solid #e1e4e8;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #596474;
+  font-family: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.file-remove-btn:hover:not(:disabled) {
+  border-color: #f0caca;
+  background: #fff6f6;
+  color: #a43b3b;
+}
+
+.file-remove-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   BOTÓN PRINCIPAL
+========================================= */
 
 .submit-btn {
   align-self: flex-end;
-  border: none;
-  background: var(--accent);
-  color: white;
-  border-radius: 12px;
-  padding: 14px 28px;
-  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 22px;
+  border: 1px solid #25336d;
+  border-radius: 5px;
+  background: #25336d;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: .2s;
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.submit-btn:hover {
-  background: var(--accent-hover);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 18px rgba(99, 102, 241, .25);
+.submit-btn:hover:not(:disabled) {
+  border-color: #1d2856;
+  background: #1d2856;
 }
 
-/* RESPONSIVE */
+.submit-btn:focus-visible {
+  outline: 2px solid #25336d;
+  outline-offset: 3px;
+}
+
+.submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Indicador de carga */
+
+.loading-spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: ticket-spinner 0.7s linear infinite;
+}
+
+@keyframes ticket-spinner {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
 
 @media (max-width: 900px) {
-
-  .grid-2,
-  .grid-3 {
-    grid-template-columns: 1fr;
+  .create-ticket-page {
+    padding: 18px;
   }
 
   .create-ticket-card {
-    padding: 20px;
+    padding: 22px;
+  }
+
+  .grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .create-ticket-page {
+    padding: 12px;
+  }
+
+  .create-ticket-card {
+    padding: 18px 15px;
+    border-radius: 7px;
+  }
+
+  .create-ticket-card h1 {
+    font-size: 20px;
+  }
+
+  .grid-2,
+  .grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
   }
 
   .submit-btn {
     width: 100%;
     align-self: stretch;
   }
+
+  .file-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .file-info {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
 }
 
-/* =========================================
-   INFORMACIÓN DE ASIGNACIÓN
-========================================= */
+@media (prefers-reduced-motion: reduce) {
+  .loading-spinner {
+    animation-duration: 1.5s;
+  }
 
-.tecnico-asignado {
-    display: flex;
-    align-items: center;
-    min-height: 48px;
-    padding: 12px 16px;
-    border-radius: 12px;
-    background: #eef2ff;
-    border: 1px solid #c7d2fe;
-    color: #4338ca;
-    font-weight: 600;
+  .create-ticket-card input,
+  .create-ticket-card textarea,
+  .create-ticket-card select,
+  .file-remove-btn,
+  .submit-btn {
+    transition: none;
+  }
 }

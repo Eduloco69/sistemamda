@@ -6,11 +6,15 @@ def obtener_empresas():
     return jsonify(r), s
 
 def crear_empresa():
+    user_data = request.user
+    user_id = user_data.get("userId")
     data = request.json
-    r, s = crear_empresas_service(data)
+    r, s = crear_empresas_service(data, user_id)
     return jsonify(r), s
 
 def editar_empresa(empresaId):
+    user_data = request.user
+    user_id = user_data.get("userId")
     data = request.json
-    r, s = editar_empresa_service(data, empresaId)
+    r, s = editar_empresa_service(data, empresaId, user_id)
     return jsonify(r), s

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import api from "../services/api";
@@ -27,14 +27,14 @@ export default function CreateTicket() {
         categoriaId: "",
         subCatId: "",
         prioridadTicketId: "",
-
         correo: "",
         nombre: "",
         telefono: "",
-
         tecnicoId: ""
     });
 
+    const [creandoTicket, setCreandoTicket] = useState(false)
+    const creandoTicketRef = useRef(false)
 
     const esAdmin = hasPermission("CREAR_TICKETS_ADMIN");
     const esTecnico = hasPermission("CREAR_TICKET_TEC");
@@ -273,15 +273,26 @@ export default function CreateTicket() {
     }
 
     function handleFiles(e) {
+        const nuevosArchivos = Array.from(e.target.files || []);
 
-        setFiles(
-            Array.from(e.target.files)
-        );
+        // Permite agregar archivos en varias selecciones sin reemplazar los anteriores.
+        setFiles(prev => [...prev, ...nuevosArchivos]);
+
+        // Permite volver a seleccionar el mismo archivo si se quitó de la lista.
+        e.target.value = "";
+    }
+
+    function eliminarArchivo(indexEliminar) {
+        setFiles(prev => prev.filter((_, index) => index !== indexEliminar));
     }
 
     async function handleSubmit(e) {
-
         e.preventDefault();
+
+        if (creandoTicketRef.current) return
+
+        creandoTicketRef.current = true
+        setCreandoTicket(true)
 
         try {
 
@@ -442,6 +453,9 @@ export default function CreateTicket() {
             alert(
                 "Ocurrió un error al crear el ticket"
             );
+        } finally {
+            creandoTicketRef.current = false
+            setCreandoTicket(false)
         }
     }
 
@@ -460,6 +474,7 @@ export default function CreateTicket() {
 
 
                 <form onSubmit={handleSubmit}>
+                    <fieldset className="create-ticket-fields" disabled={creandoTicket}>
                     <div className="form-group">
 
                         <label>
@@ -750,39 +765,52 @@ export default function CreateTicket() {
                     </div>
 
                     {files.length > 0 && (
-
-                        <div className="file-list">
-
+                        <div className="file-list" aria-label="Archivos adjuntos">
                             {files.map((file, index) => (
-
                                 <div
                                     className="file-item"
-                                    key={index}
+                                    key={`${file.name}-${file.size}-${file.lastModified}-${index}`}
                                 >
+                                    <div className="file-info">
+                                        <span className="file-name" title={file.name}>
+                                            {file.name}
+                                        </span>
+                                        <span className="file-size">
+                                            {(file.size / 1024).toFixed(1)} KB
+                                        </span>
+                                    </div>
 
-                                    <span>
-                                        {file.name}
-                                    </span>
-
-                                    <span>
-                                        {(file.size / 1024).toFixed(1)} KB
-                                    </span>
-
+                                    <button
+                                        type="button"
+                                        className="file-remove-btn"
+                                        onClick={() => eliminarArchivo(index)}
+                                        aria-label={`Eliminar archivo ${file.name}`}
+                                        title="Eliminar archivo"
+                                    >
+                                        &times;
+                                    </button>
                                 </div>
-
                             ))}
-
                         </div>
-
                     )}
 
                     <button
                         type="submit"
                         className="submit-btn"
+                        disabled={creandoTicket}
+                        aria-busy={creandoTicket}
                     >
-                        Crear Ticket
+                        {creandoTicket ? (
+                            <>
+                                <span className="loading-spinner" aria-hidden="true" />
+                                Creando ticket...
+                            </>
+                        ) : (
+                            "Crear Ticket"
+                        )}
                     </button>
 
+                    </fieldset>
                 </form>
 
             </div>

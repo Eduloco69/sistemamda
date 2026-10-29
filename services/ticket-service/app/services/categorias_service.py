@@ -1,191 +1,183 @@
-from app.database.connection import get_connection
-from app.utils.is_color import is_color
+from app.utils.catalogos import (
+    a_bit,
+    actualizar_registro,
+    bit_o_mantener,
+    color_valido,
+    error_respuesta,
+    existe_registro,
+    insertar_registro,
+    MANTENER,
+    validar_texto,
+)
+from app.utils.db import db_cursor
+
+T_CATEGORIA = "[MesaDeAyuda].[dbo].[categoria]"
+T_SUBCATEGORIA = "[MesaDeAyuda].[dbo].[subCategoriaTicket]"
+
 
 def ver_categorias_service():
-    sql = 'SELECT * FROM [MesaDeAyuda].[dbo].[categoria]'
-
     try:
-        conn = get_connection()
-        cursor = conn.cursor()
+        with db_cursor() as cursor:
+            cursor.execute(f'SELECT * FROM {T_CATEGORIA}')
+            columns = [col[0] for col in cursor.description]
+            categorias = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-        cursor.execute(sql)
-        columns = [col[0] for col in cursor.description]
-        categorias = [
-            dict(zip(columns, row))
-            for row in cursor.fetchall()
-        ]
         return {
-            'Mensaje':'Categorias obtenidas correctamente',
+            'Mensaje': 'Categorias obtenidas correctamente',
             'Categorias': categorias
         }, 200
     except Exception as e:
-        return {
-            'Mensaje':'Error obteniendo datos',
-            'Error':str(e)
-        }, 400
+        return error_respuesta('Error obteniendo datos', e)
 
-def crear_categoria_service(data):
-    sql = """
-        INSERT INTO [MesaDeAyuda].[dbo].[categoria] 
-        (categoria, color, activo, adminflg) 
-        OUTPUT INSERTED.categoriaId
-        VALUES (?,?,1,?)
-        """
+
+def crear_categoria_service(data, user_id=None):
+    """user_id (del JWT) es opcional y solo se usa para auditoría."""
+    data = data or {}
+
+    categoria, error = validar_texto(data.get('categoria'), 'El nombre de la categoría', 50)
+    if error:
+        return {'Mensaje': error}, 406
+
+    color = data.get('color')
+    if not color_valido(color):
+        return {'Mensaje': 'Color ingresado no valido'}, 406
+
     try:
-        conn = get_connection()
-        cursor = conn.cursor()
-
-        categoria = data['categoria']
-        color = data['color']
-        adminflg = bool(data['adminflg'])
-
-        if not is_color(color):
-            return {
-                'Mensaje':'Color ingresado no valido'
-            }, 406
-
-        cursor.execute(sql, (categoria, color, adminflg))
-
-        row = cursor.fetchone()
+        with db_cursor() as cursor:
+            nuevo_id = insertar_registro(
+                cursor, T_CATEGORIA, 'categoriaId',
+                {
+                    'categoria': categoria,
+                    'color': color,
+                    'activo': 1,
+                    'adminflg': a_bit(data.get('adminflg', 0)),
+                },
+                entidad='categoria', accion='CATEGORIA_CREAR', user_id=user_id,
+            )
 
         return {
-            'Mensaje':'Categoría creada con exito',
-            'CategoriaId':row[0]
+            'Mensaje': 'Categoría creada con exito',
+            'CategoriaId': nuevo_id
         }, 200
     except Exception as e:
-        return {
-            'Mensaje':'Error creando categoría',
-            'Error':str(e)
-        }, 400
-    finally:
-        conn.commit()
-        cursor.close()
-        conn.close()
+        return error_respuesta('Error creando categoría', e,
+                               accion='CATEGORIA_CREAR', user_id=user_id, entidad='categoria')
 
-def editar_categoria_service(id, data):
-    sql = """
-            UPDATE [MesaDeAyuda].[dbo].[categoria] SET 
-                categoria = ?,
-                color = ?,
-                activo = ?,
-                adminflg = ? 
-            WHERE categoriaId = ?
-            """
+
+def editar_categoria_service(id, data, user_id=None):
+    data = data or {}
+
+    categoria, error = validar_texto(data.get('categoria'), 'El nombre de la categoría', 50)
+    if error:
+        return {'Mensaje': error}, 406
+
+    color = data.get('color')
+    if not color_valido(color):
+        return {'Mensaje': 'Color ingresado no valido'}, 406
+
     try:
-        conn = get_connection()
-        cursor = conn.cursor()
+        with db_cursor() as cursor:
+            existe = actualizar_registro(
+                cursor, T_CATEGORIA, 'categoriaId', id,
+                {
+                    'categoria': categoria,
+                    'color': color,
+                    'activo': bit_o_mantener(data, 'activo'),
+                    'adminflg': bit_o_mantener(data, 'adminflg'),
+                },
+                entidad='categoria', accion='CATEGORIA_EDITAR', user_id=user_id,
+            )
+            if not existe:
+                return {'Mensaje': 'Categoría no encontrada'}, 404
 
-        categoria = data['categoria']
-        color = data['color']
-        activo = bool(data['activo'])
-        adminflg = bool(data['adminflg'])
-
-        if not is_color(color):
-            return {
-                'Mensaje':'Color ingresado no valido'
-            }, 406
-
-        cursor.execute(sql, (categoria, color, activo, adminflg, id))
-
-        conn.commit()
-
-        return {
-            'Mensaje':'Cambio realizado'
-        }, 200
+        return {'Mensaje': 'Cambio realizado'}, 200
     except Exception as e:
-        return {
-            'Mensaje':'Error modificando registro',
-            'Error':str(e)
-        }, 400
-    finally:
-        cursor.close()
-        conn.close()
+        return error_respuesta('Error modificando registro', e, accion='CATEGORIA_EDITAR',
+                               user_id=user_id, entidad='categoria', entidad_id=id)
+
 
 def ver_subcategorias_service(categoria_id):
-    sql = 'SELECT * FROM [MesaDeAyuda].[dbo].[subCategoriaTicket] WHERE categoriaId = ?'
+    try:
+        with db_cursor() as cursor:
+            cursor.execute(f'SELECT * FROM {T_SUBCATEGORIA} WHERE categoriaId = ?', (categoria_id,))
+            columns = [col[0] for col in cursor.description]
+            subcategorias = [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+        return {
+            'Mensaje': 'Subcategorias obtenidas correctamente',
+            'Subcategorias': subcategorias
+        }, 200
+    except Exception as e:
+        return error_respuesta('Error obteniendo datos', e)
+
+
+def crear_subcategorias_service(data, categoria, user_id=None):
+    data = data or {}
+
+    subcategoria, error = validar_texto(data.get('subcategoria'), 'El nombre de la subcategoría', 50)
+    if error:
+        return {'Mensaje': error}, 406
 
     try:
-        conn = get_connection()
-        cursor = conn.cursor()
+        with db_cursor() as cursor:
+            if not existe_registro(cursor, T_CATEGORIA, 'categoriaId', categoria):
+                return {'Mensaje': 'Categoría no encontrada'}, 404
 
-        cursor.execute(sql, categoria_id)
-        columns = [col[0] for col in cursor.description]
-        Subcategorias = [
-            dict(zip(columns, row))
-            for row in cursor.fetchall()
-        ]
+            nuevo_id = insertar_registro(
+                cursor, T_SUBCATEGORIA, 'subCatId',
+                {
+                    'subCat': subcategoria,
+                    'categoriaId': categoria,
+                    'activo': 1,
+                    'adminflg': a_bit(data.get('adminflg', 0)),
+                },
+                entidad='subcategoria', accion='SUBCATEGORIA_CREAR', user_id=user_id,
+            )
 
         return {
-            'Mensaje':'Subcategorias obtenidas correctamente',
-            'Subcategorias': Subcategorias
+            'Mensaje': 'Subcategoria creada con exito',
+            'Subcategoria': nuevo_id
         }, 200
     except Exception as e:
-        return {
-            'Mensaje':'Error obteniendo datos',
-            'Error':str(e)
-        }, 400
+        return error_respuesta('Error creando subcategoria', e, accion='SUBCATEGORIA_CREAR',
+                               user_id=user_id, entidad='subcategoria')
 
-def crear_subcategorias_service(data, categoria):
-    sql =   """
-            INSERT INTO [MesaDeAyuda].[dbo].[subCategoriaTicket] 
-            (subCat, categoriaId, activo, adminflg) 
-            OUTPUT INSERTED.subCatId
-            VALUES (?,?,1,?)
-            """
 
-    try: 
-        conn = get_connection()
-        cursor = conn.cursor()
+def editar_subcategorias_service(data, subcategoria, user_id=None):
+    data = data or {}
 
-        subcategoria = data['subcategoria']
-        adminflg = data['adminflg']
+    sub_cat, error = validar_texto(data.get('subCat'), 'El nombre de la subcategoría', 50)
+    if error:
+        return {'Mensaje': error}, 406
 
-        cursor.execute(sql, (subcategoria, categoria, adminflg))
-        row = cursor.fetchone()
+    categoria_id = MANTENER
+    if data.get('categoriaId') is not None:
+        try:
+            categoria_id = int(data['categoriaId'])
+        except (TypeError, ValueError):
+            return {'Mensaje': 'categoriaId no es válido'}, 406
 
-        conn.commit()
-
-        return {
-            'Mensaje':'Subcategoria creada con exito',
-            'Subcategoria':row[0]
-        }, 200
-
-    except Exception as e:
-        return {
-            'Mensaje':'Error creando subcategoria',
-            'Error':str(e)
-        }, 400
-    finally:
-        cursor.close()
-        conn.close()
-
-def editar_subcategorias_service(data, subcategoria):
-    subCat = data['subCat']
-    categoriaId = data['categoriaId']
-    activo = data['activo']
-    adminflg = data['adminflg']
-
-    sql =   """
-            UPDATE [MesaDeAyuda].[dbo].[subCategoriaTicket] 
-            SET subCat = ?, categoriaId = ?, activo = ?, adminflg = ?
-            WHERE subCatId = ?
-            """
     try:
-        conn = get_connection()
-        cursor = conn.cursor()
+        with db_cursor() as cursor:
+            if categoria_id is not MANTENER and not existe_registro(
+                cursor, T_CATEGORIA, 'categoriaId', categoria_id
+            ):
+                return {'Mensaje': 'Categoría no encontrada'}, 404
 
-        cursor.execute(sql, (subCat, categoriaId, activo, adminflg, subcategoria))
+            existe = actualizar_registro(
+                cursor, T_SUBCATEGORIA, 'subCatId', subcategoria,
+                {
+                    'subCat': sub_cat,
+                    'categoriaId': categoria_id,
+                    'activo': bit_o_mantener(data, 'activo'),
+                    'adminflg': bit_o_mantener(data, 'adminflg'),
+                },
+                entidad='subcategoria', accion='SUBCATEGORIA_EDITAR', user_id=user_id,
+            )
+            if not existe:
+                return {'Mensaje': 'Subcategoría no encontrada'}, 404
 
-        conn.commit()
-
-        return {
-            'Mensaje':'Cambio realizado con exito'
-        }, 200
+        return {'Mensaje': 'Cambio realizado con exito'}, 200
     except Exception as e:
-        return {
-            'Mensaje':'Error modificando registro',
-            'Error':str(e)
-        }, 400
-    finally:
-        cursor.close()
-        conn.close()
+        return error_respuesta('Error modificando registro', e, accion='SUBCATEGORIA_EDITAR',
+                               user_id=user_id, entidad='subcategoria', entidad_id=subcategoria)

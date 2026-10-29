@@ -1,4 +1,22 @@
 import { useEffect, useRef, useState } from "react"
+import {
+  FileText,
+  Image as ImageIcon,
+  FileSpreadsheet,
+  File as FileLucide,
+  FileArchive,
+  Download,
+  Paperclip,
+  X,
+  Pencil,
+  Trash2,
+  Check,
+  History,
+  Clock3,
+  UserRound,
+  Building2,
+  LoaderCircle,
+} from "lucide-react"
 import { useParams } from "react-router-dom"
 
 import api from "../services/api"
@@ -6,70 +24,24 @@ import socket from "../services/socket"
 import useAuth from "../hooks/useAuth"
 import "../styles/TicketDetail.css"
 
-
-/* =====================================================
-   ICONOS
-===================================================== */
-
-const FILE = (
-  <>
-    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-    <polyline points="14 2 14 8 20 8" />
-  </>
-)
-
 const ICONS = {
-  file: FILE,
-  pdf: <>{FILE}<path d="M9 13v4M12 11v6M15 14v3" /></>,
-  sheet: <>{FILE}<path d="M8 13h8M8 17h8M12 13v4" /></>,
-  doc: <>{FILE}<path d="M8 13h8M8 17h8" /></>,
-  zip: <>{FILE}<path d="M12 11h.01M12 14h.01M12 17h.01" /></>,
-  image: (
-    <>
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <circle cx="8.5" cy="8.5" r="1.5" />
-      <polyline points="21 15 16 10 5 21" />
-    </>
-  ),
-  download: (
-    <>
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-      <polyline points="7 10 12 15 17 10" />
-      <path d="M12 15V3" />
-    </>
-  ),
-  clip: <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66L9.41 17.41a2 2 0 0 1-2.83-2.83l8.49-8.48" />,
-  x: <path d="M18 6L6 18M6 6l12 12" />,
-  edit: (
-    <>
-      <path d="M12 20h9" />
-      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" />
-    </>
-  ),
-  trash: (
-    <>
-      <polyline points="3 6 5 6 21 6" />
-      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-    </>
-  ),
-  check: <polyline points="20 6 9 17 4 12" />,
+  file: FileLucide,
+  pdf: FileText,
+  sheet: FileSpreadsheet,
+  doc: FileText,
+  zip: FileArchive,
+  image: ImageIcon,
+  download: Download,
+  clip: Paperclip,
+  x: X,
+  edit: Pencil,
+  trash: Trash2,
+  check: Check,
 }
 
 function Icon({ name, size = 20, sw = 1.8 }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={sw}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {ICONS[name]}
-    </svg>
-  )
+  const LucideIcon = ICONS[name] || FileLucide
+  return <LucideIcon size={size} strokeWidth={sw} />
 }
 
 const EXT_ICON = {
@@ -83,11 +55,6 @@ const EXT_ICON = {
 const FileIcon = ({ ext }) => (
   <Icon name={EXT_ICON[ext?.toLowerCase()] || "file"} />
 )
-
-
-/* =====================================================
-   UTILIDADES
-===================================================== */
 
 async function downloadArchivo(archivoId, nomArchivo) {
 
@@ -137,11 +104,6 @@ function errMsg(error) {
   return data?.Mensaje || "No fue posible realizar la operación."
 }
 
-
-/*
- * AJUSTAR según cómo entregue los permisos tu useAuth().
- * Soporta user.permisos / user.permissions (strings u objetos).
- */
 function tienePermiso(user, ...permisos) {
 
   const lista = user?.permisos || user?.permissions || user?.Permisos
@@ -185,11 +147,6 @@ const FORM_VACIO = {
   resolucion: "",
   archivo: null
 }
-
-
-/* =====================================================
-   COMPONENTES PEQUEÑOS
-===================================================== */
 
 function Modal({ title, subtitle, onClose, busy, wide, top, footer, children }) {
   return (
@@ -264,29 +221,81 @@ const EmpresaSelect = ({ value, onChange, empresas }) => (
 
 
 function MessageArchivo({ archivo }) {
+  const [imagenUrl, setImagenUrl] = useState(null)
+  const extension = String(
+    archivo?.extension || archivo?.nomArchivo?.split(".").pop() || ""
+  ).toLowerCase()
+  const esImagen = ["jpg", "jpeg", "png", "gif", "webp", "bmp"].includes(extension)
+
+  useEffect(() => {
+    if (!archivo?.archivoId || !esImagen) {
+      setImagenUrl(null)
+      return
+    }
+
+    let urlTemporal
+    let cancelado = false
+
+    async function cargarImagen() {
+      try {
+        const { data } = await api.get(
+          `/ticket/archivo/${archivo.archivoId}`,
+          { responseType: "blob" }
+        )
+        if (cancelado) return
+        urlTemporal = URL.createObjectURL(data)
+        setImagenUrl(urlTemporal)
+      } catch (error) {
+        console.error("No se pudo cargar la imagen adjunta:", error)
+      }
+    }
+
+    cargarImagen()
+    return () => {
+      cancelado = true
+      if (urlTemporal) URL.revokeObjectURL(urlTemporal)
+    }
+  }, [archivo?.archivoId, esImagen])
 
   if (!archivo?.archivoId) return null
 
   return (
-    <div className="message-archivo">
-
-      <span className="archivo-icon">
-        <FileIcon ext={archivo.extension} />
-      </span>
-
-      <span className="archivo-nombre">{archivo.nomArchivo}</span>
+    <div className={`message-archivo${esImagen ? " message-archivo-imagen" : ""}`}>
+      {esImagen && imagenUrl ? (
+        <a
+          className="archivo-imagen-enlace"
+          href={imagenUrl}
+          target="_blank"
+          rel="noreferrer"
+          title="Abrir imagen en otra pestaña"
+        >
+          <img
+            className="archivo-imagen-chat"
+            src={imagenUrl}
+            alt={archivo.nomArchivo || "Imagen adjunta"}
+            loading="lazy"
+          />
+        </a>
+      ) : (
+        <>
+          <span className="archivo-icon">
+            <FileIcon ext={extension} />
+          </span>
+          <span className="archivo-nombre">{archivo.nomArchivo}</span>
+        </>
+      )}
 
       <button
+        type="button"
         className="archivo-download-btn"
         onClick={() => downloadArchivo(archivo.archivoId, archivo.nomArchivo)}
+        aria-label="Descargar archivo"
       >
         <Icon name="download" size={16} />
       </button>
-
     </div>
   )
 }
-
 
 /* Nombre de usuario con tarjeta de datos al pasar el mouse */
 function UsuarioHover({ nombre, datos }) {
@@ -365,12 +374,24 @@ export default function TicketDetail() {
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
 
+  const [historial, setHistorial] = useState([])
+  const [modalHistorial, setModalHistorial] = useState(false)
+  const [cargandoHistorial, setCargandoHistorial] = useState(false)
+  const [errorHistorial, setErrorHistorial] = useState("")
+
   const messagesEndRef = useRef(null)
   const fileInputRef = useRef(null)
 
 
   const ticket = data?.Ticket
+  const estadoActual = String(ticket?.estadoTicket || "").trim().toLocaleLowerCase("es-CL")
+  const chatBloqueado =
+    Number(ticket?.estadoTicketId) === 2 ||
+    Number(ticket?.estadoTicketId) === 8 ||
+    estadoActual === "anulado" ||
+    estadoActual === "cerrado"
   const puedeGestionar = tienePermiso(user, "GESTIONAR_TICKET", "GESTIONAR_TICKET_ADMIN")
+  const esUsuario = tienePermiso(user, "CREAR_TICKETS");
   const derivaciones = (data?.derivaciones || []).filter(d => d.activo !== false)
 
   const patchForm = patch => setForm(f => ({ ...f, ...patch }))
@@ -411,6 +432,34 @@ export default function TicketDetail() {
     const res = await api.get(`/message/${id}`)
 
     setMensajes(res.data.mensajes || [])
+  }
+
+
+  async function abrirHistorial() {
+    setModalHistorial(true)
+    setCargandoHistorial(true)
+    setErrorHistorial("")
+    setHistorial([])
+
+    try {
+      const res = await api.get(`/ticket/${id}/historial`)
+      setHistorial(res.data.historial || [])
+    } catch (e) {
+      setErrorHistorial(errMsg(e))
+    } finally {
+      setCargandoHistorial(false)
+    }
+  }
+
+  function formatearFechaHistorial(valor) {
+    if (!valor) return "Fecha no disponible"
+    const fecha = new Date(valor)
+    return Number.isNaN(fecha.getTime())
+      ? valor
+      : fecha.toLocaleString("es-CL", {
+          day: "2-digit", month: "2-digit", year: "numeric",
+          hour: "2-digit", minute: "2-digit", second: "2-digit"
+        })
   }
 
 
@@ -644,6 +693,7 @@ export default function TicketDetail() {
 
   async function sendMessage() {
 
+    if (chatBloqueado) return
     if (!nuevoMensaje.trim() && !archivoAdjunto) return
 
     const fd = new FormData()
@@ -745,9 +795,29 @@ export default function TicketDetail() {
           <h2>{ticket.tituloTicket}</h2>
 
           <div className="ticket-badges">
-            <span className="badge priority">{ticket.prioridadTicket}</span>
-            <span className="badge status">{ticket.estadoTicket}</span>
-            <span className="badge category">{ticket.subCat}</span>
+            <span className="badge priority">
+              {ticket.prioridadTicket}
+            </span>
+
+            <span className={`badge status ${
+              ({
+                1: "abierto", 2: "anulado", 3: "asignado", 4: "gestion",
+                5: "derivado", 6: "resuelto", 7: "reabierto", 8: "cerrado"
+              })[Number(ticket.estadoTicketId)] || ""
+            }`}>
+              {ticket.estadoTicket}
+            </span>
+
+            <span
+              className="badge category"
+              style={{
+                backgroundColor: ticket.color || undefined,
+                color: ticket.color ? "#ffffff" : undefined,
+                borderColor: ticket.color || undefined
+              }}
+            >
+              {ticket.subCat}
+            </span>
           </div>
 
         </div>
@@ -757,7 +827,7 @@ export default function TicketDetail() {
 
           <button disabled={busy}>Modificar</button>
 
-          <button disabled={busy}>Historial</button>
+          <button onClick={abrirHistorial} disabled={busy}><History size={16} /> Historial</button>
 
           <button onClick={abrirDerivaciones} disabled={busy}>
             Derivaciones{derivaciones.length > 0 && ` (${derivaciones.length})`}
@@ -777,33 +847,32 @@ export default function TicketDetail() {
 
       </div>
 
-
-      {/* GESTIÓN (requiere permiso) */}
-
-      {puedeGestionar && (
-
+      
+      {(puedeGestionar || esUsuario) && (
         <div className="ticket-manage-card">
-
           <div className="ticket-actions">
-            {ACCIONES.map(a => (
-              <button
-                key={a.label}
-                onClick={handlers[a.fn] || (() => abrirGestion(a.estado))}
-                disabled={busy || !tieneProximoEstado(a.estado)}
-              >
-                {a.label}
-              </button>
-            ))}
+            {ACCIONES
+              .filter(a => {
+                if (!puedeGestionar) {
+                  return ["Reabrir Ticket", "Cerrar Ticket"].includes(a.label);
+                }
+
+                return true;
+              })
+              .map(a => (
+                <button
+                  key={a.label}
+                  onClick={handlers[a.fn] || (() => abrirGestion(a.estado))}
+                  disabled={busy || !tieneProximoEstado(a.estado)}
+                >
+                  {a.label}
+                </button>
+              ))}
           </div>
 
           {!modal && <Err msg={error} />}
-
         </div>
-
       )}
-
-
-      {/* CHAT */}
 
       <div className="chat-box">
 
@@ -817,7 +886,12 @@ export default function TicketDetail() {
 
             <p>{msg.mensaje}</p>
 
-            <MessageArchivo archivo={msg.archivo} />
+            {(msg.archivos || (msg.archivo ? [msg.archivo] : [])).map(archivo => (
+              <MessageArchivo
+                key={archivo.archivoId}
+                archivo={archivo}
+              />
+            ))}
           </div>
 
         ))}
@@ -839,7 +913,7 @@ export default function TicketDetail() {
 
             <span className="archivo-nombre">{archivoAdjunto.name}</span>
 
-            <button className="adjunto-remove-btn" onClick={clearAdjunto}>
+            <button className="adjunto-remove-btn" disabled={chatBloqueado} onClick={clearAdjunto}>
               <Icon name="x" size={14} sw={2} />
             </button>
 
@@ -851,6 +925,7 @@ export default function TicketDetail() {
 
           <input
             value={nuevoMensaje}
+            disabled={chatBloqueado}
             onChange={e => setNuevoMensaje(e.target.value)}
             placeholder="Escribe un mensaje..."
             onKeyDown={e => {
@@ -863,6 +938,7 @@ export default function TicketDetail() {
 
           <input
             type="file"
+            disabled={chatBloqueado}
             ref={fileInputRef}
             onChange={e => setArchivoAdjunto(e.target.files[0] || null)}
             hidden
@@ -870,19 +946,17 @@ export default function TicketDetail() {
 
           <button
             className="clip-btn"
+            disabled={chatBloqueado}
             onClick={() => fileInputRef.current?.click()}
           >
             <Icon name="clip" size={18} />
           </button>
 
-          <button onClick={sendMessage}>Enviar</button>
+          <button disabled={chatBloqueado} onClick={sendMessage}>Enviar</button>
 
         </div>
 
       </div>
-
-
-      {/* MODAL GESTIONAR */}
 
       {modal === "gestion" && (
 
@@ -956,9 +1030,6 @@ export default function TicketDetail() {
         </Modal>
 
       )}
-
-
-      {/* MODAL ASIGNAR */}
 
       {modal === "asignar" && (
 
@@ -1159,10 +1230,7 @@ export default function TicketDetail() {
         </Modal>
 
       )}
-
-
-      {/* CONFIRMACIÓN BORRAR / FINALIZAR DERIVACIÓN */}
-
+      
       {confirm && (
 
         <Modal
@@ -1187,6 +1255,72 @@ export default function TicketDetail() {
 
       )}
 
+
+
+      {modalHistorial && (
+        <Modal
+          wide
+          title={<><History size={20} /> Historial del ticket</>}
+          subtitle={`${ticket.NroTicket} · ${ticket.tituloTicket}`}
+          onClose={() => setModalHistorial(false)}
+        >
+          <div className="historial-body">
+            {cargandoHistorial ? (
+              <div className="historial-mensaje">
+                <LoaderCircle className="historial-spinner" size={20} />
+                Cargando historial...
+              </div>
+            ) : errorHistorial ? (
+              <div className="historial-error">
+                <p>{errorHistorial}</p>
+                <button type="button" onClick={abrirHistorial}>Reintentar</button>
+              </div>
+            ) : historial.length === 0 ? (
+              <div className="historial-mensaje">Este ticket no tiene historial.</div>
+            ) : (
+              <ul className="historial-lista">
+                {historial.map(item => (
+                  <li className="historial-item" key={item.historialId}>
+                    <span className="historial-indicador" />
+                    <div className="historial-contenido">
+                      <div className="historial-cabecera">
+                        <span className="historial-campo">{item.campoModificado || "CAMBIO"}</span>
+                        <span className="historial-fecha">
+                          <Clock3 size={14} /> {formatearFechaHistorial(item.fechaCambio)}
+                        </span>
+                      </div>
+                      <p className="historial-descripcion">
+                        {item.descripcion || "Se registró un cambio en el ticket."}
+                      </p>
+                      <span className="historial-usuario">
+                        <UserRound size={14} /> {item.nombreUsuario || "Usuario no disponible"}
+                      </span>
+                      {(item.nomEmpresa || item.nroTicket || item.derivacionId) && (
+                        <div className="historial-derivacion">
+                          {item.nomEmpresa && <span><Building2 size={14} /> {item.nomEmpresa}</span>}
+                          {item.nroTicket && <span>Ticket externo: {item.nroTicket}</span>}
+                        </div>
+                      )}
+                      {(item.valorAnterior != null || item.valorNuevo != null) && (
+                        <div className="historial-valores">
+                          <div>
+                            <span>Valor anterior</span>
+                            <p>{item.valorAnterior ?? "—"}</p>
+                          </div>
+                          <div>
+                            <span>Valor nuevo</span>
+                            <p>{item.valorNuevo ?? "—"}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Modal>
+      )}
     </div>
   )
 }

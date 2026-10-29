@@ -34,11 +34,6 @@ export default function Empresas() {
     cargarEmpresas()
   }, [])
 
-
-  // =========================================================
-  // OBTENER EMPRESAS
-  // =========================================================
-
   async function cargarEmpresas() {
     try {
       setLoading(true)

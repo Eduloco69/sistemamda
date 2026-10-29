@@ -167,17 +167,17 @@ INSERT INTO [MesaDeAyuda].[dbo].[rolPermiso] ([rolId], [permisoId]) VALUES (4, 7
 INSERT INTO [MesaDeAyuda].[dbo].[rolPermiso] ([rolId], [permisoId]) VALUES (4, 9);
 
 /*Prioridad Ticket*/
-SET IDENTITY_INSERT [MesaDeAyuda].[dbo].[prioridadTicket] ON;
+INSERT INTO [MesaDeAyuda].[dbo].[prioridadTicket] ([idPrioridad],[prioridadTicket]) VALUES
+(1, 'Baja'),
+(2, 'Media'),
+(3, 'Alta'),
+(4, 'Crítica');
 
-INSERT INTO [MesaDeAyuda].[dbo].[prioridadTicket]
-(
-    [idPrioridad],
-    [prioridadTicket]
-)
-VALUES
-    (1, 'Baja'),
-    (2, 'Media'),
-    (3, 'Alta'),
-    (4, 'Crítica');
+/*Modalidad*/
+INSERT INTO [MesaDeAyuda].[dbo].[modalidad] ([modalidadId], [modalidad]) VALUES 
+(1, 'Presencial'),
+(2, 'Teletrabajo'),
+(3, 'Mixto');
 
-SET IDENTITY_INSERT [MesaDeAyuda].[dbo].[prioridadTicket] OFF;
+/*Sucursales*/
+INSERT INTO [MesaDeAyuda].[dbo].[sucursal] ([sucursal] ,[direccion] ,[comuna]) VALUES ('Casa Matriz', 'Diagonal Paraguay 490', 86);

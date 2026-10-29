@@ -1,4 +1,5 @@
 import logging
+import math
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -9,7 +10,16 @@ import pyodbc
 import requests
 
 from app.database.connection import get_connection
+from app.utils.audit import registrar_log, registrar_log_aparte
+from app.utils.login_security import (
+    LOCK_MINUTES,
+    MAX_LOGIN_ATTEMPTS,
+    limpiar_bloqueo,
+    registrar_fallo_login,
+    registrar_intento_login,
+)
 from app.utils.password_gen import password_generator
+from app.utils.password_history import guardar_password_historial, password_en_historial
 from app.utils.password_val import password_check
 from app.utils.token_change_pass import gen_token, hash_token
 from app.utils.valida_rut import validar_rut
@@ -28,9 +38,12 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_PASSWORD_ATTEMPTS = 20
 BCRYPT_MAX_BYTES = 72
 
+LOGIN_BLOCKED_STATUS = 401 # Cambiar a 423 dsp de corregir en Front
+
 _DUMMY_HASH = bcrypt.hashpw(b"dummy-password", bcrypt.gensalt()).decode()
 
 _mail_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="mail")
+
 
 class ServiceError(Exception):
     def __init__(self, body: dict, status: int):
@@ -38,10 +51,9 @@ class ServiceError(Exception):
         self.body = body
         self.status = status
 
+
 @contextmanager
 def db_cursor():
-    """Cursor transaccional: commit al salir bien, rollback ante cualquier excepción,
-    y siempre cierra cursor y conexión."""
     conn = get_connection()
     try:
         cursor = conn.cursor()
@@ -65,8 +77,10 @@ def _send_mail(endpoint: str, body: dict, descripcion: str) -> None:
     except requests.RequestException:
         logger.exception("Falló el envío del correo '%s'", descripcion)
 
+
 def _send_mail_async(endpoint: str, body: dict, descripcion: str) -> None:
     _mail_executor.submit(_send_mail, endpoint, body, descripcion)
+
 
 def _generate_valid_password() -> str:
     for _ in range(MAX_PASSWORD_ATTEMPTS):
@@ -75,8 +89,25 @@ def _generate_valid_password() -> str:
             return password
     raise RuntimeError("No se pudo generar una contraseña válida")
 
+
 def _hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+
+
+def _verify_password(password: str, stored_hash: str) -> bool:
+    pw = password.encode()
+    if len(pw) > BCRYPT_MAX_BYTES:
+        return False
+    return bcrypt.checkpw(pw, stored_hash.encode())
+
+
+def _respuesta_bloqueo(segundos=None):
+    minutos = LOCK_MINUTES if segundos is None else max(1, math.ceil(segundos / 60))
+    return {
+        "Error": f"Cuenta bloqueada temporalmente por intentos fallidos. "
+                 f"Intente nuevamente en {minutos} minuto(s)"
+    }, LOGIN_BLOCKED_STATUS
+
 
 def _create_reset_token(cursor, user_id) -> str:
     cursor.execute(
@@ -99,6 +130,7 @@ def _create_reset_token(cursor, user_id) -> str:
         raise ServiceError({"Mensaje": "No se logró crear token"}, 400)
     return token
 
+
 def _fetch_token(cursor, token_hash):
     cursor.execute(
         f"""
@@ -111,6 +143,7 @@ def _fetch_token(cursor, token_hash):
     )
     return cursor.fetchone()
 
+
 def _token_error(row):
     if row is None:
         return {"Mensaje": "Token no valido"}, 404
@@ -119,6 +152,7 @@ def _token_error(row):
     if row.usado or row.fechaUso is not None:
         return {"Mensaje": "Token usado"}, 406
     return None
+
 
 def _validate_registro(data: dict) -> list[str]:
     errors = []
@@ -134,7 +168,9 @@ def _validate_registro(data: dict) -> list[str]:
         errors.append("El correo no tiene un formato válido")
     return errors
 
-def register_user(data):
+
+def register_user(data, actor_id=None):
+    """actor_id: userId (del JWT) de quien crea el usuario; solo se usa para auditoría."""
     data = data or {}
     errors = _validate_registro(data)
     if errors:
@@ -148,7 +184,7 @@ def register_user(data):
 
     if not validar_rut(rut):
         return {
-            'Mensaje':'El Rut ingresado no es valido'
+            'Mensaje': 'El Rut ingresado no es valido'
         }, 406
 
     try:
@@ -166,6 +202,7 @@ def register_user(data):
                     ([userNom], [userRut], [userApPat], [userApMat], [userMail],
                      [userTelMovil], [userTelFijo], [departamentoId],
                      [password], [rolId], [changePassFlg], [ActiveFlg])
+                OUTPUT INSERTED.userId
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
                 """,
                 (
@@ -181,13 +218,35 @@ def register_user(data):
                     data["rol"],
                 ),
             )
+            nuevo_id = cursor.fetchone()[0]
+
+            guardar_password_historial(cursor, nuevo_id, hashed_pw, "CREACION", actor_id)
+            registrar_log(
+                cursor, "USUARIO", "USUARIO_CREAR",
+                usuario_id=actor_id, entidad="usuario", entidad_id=nuevo_id,
+                datos_nuevos={
+                    "userNom": nombre, "rut": rut, "userMail": correo,
+                    "departamento": data["departamento"], "rol": data["rol"],
+                },
+            )
     except pyodbc.IntegrityError:
         logger.warning("Violación de integridad al crear usuario %s", correo)
+        registrar_log_aparte(
+            "USUARIO", "USUARIO_CREAR", usuario_id=actor_id, entidad="usuario",
+            resultado="ERROR",
+            mensaje_error="Violación de integridad (usuario duplicado o referencias inválidas)",
+            datos_nuevos={"rut": rut, "userMail": correo},
+        )
         return {
             "Mensaje": "El usuario ya existe o los datos referenciados no son válidos"
         }, 409
     except Exception:
         logger.exception("Error al crear usuario %s", correo)
+        registrar_log_aparte(
+            "USUARIO", "USUARIO_CREAR", usuario_id=actor_id, entidad="usuario",
+            resultado="ERROR", mensaje_error="Error interno al crear usuario",
+            datos_nuevos={"rut": rut, "userMail": correo},
+        )
         return {"Mensaje": "Error con la creación del usuario"}, 500
 
     _send_mail_async(
@@ -198,6 +257,7 @@ def register_user(data):
 
     return {"message": "Usuario creado", "responseMail": {"status": "en cola"}}, 200
 
+
 def login_user(data):
     data = data or {}
     email = data.get("email")
@@ -206,28 +266,59 @@ def login_user(data):
     if not isinstance(email, str) or not isinstance(password, str) or not email or not password:
         return {"Error": "Credenciales inválidas"}, 400
 
+    email = email.strip()
+
     try:
         with db_cursor() as cursor:
             cursor.execute(
                 f"""
-                SELECT userId, userMail, password, rolId, ActiveFlg, changePassFlg
+                SELECT userId, userMail, password, rolId, ActiveFlg, changePassFlg,
+                       bloqueadoHasta,
+                       CASE WHEN bloqueadoHasta > GETDATE() THEN 1 ELSE 0 END AS bloqueado,
+                       DATEDIFF(SECOND, GETDATE(), bloqueadoHasta) AS segundosBloqueo
                 FROM {T_USUARIO}
                 WHERE userMail = ?
                 """,
-                (email.strip(),),
+                (email,),
             )
             user = cursor.fetchone()
 
-        stored_hash = user.password if user else _DUMMY_HASH
-        password_ok = bcrypt.checkpw(password.encode(), stored_hash.encode())
+            if not user:
+                _verify_password(password, _DUMMY_HASH)
+                registrar_intento_login(cursor, None, email, False, "USUARIO_INEXISTENTE")
+                return {"Error": "Credenciales inválidas"}, 401
 
-        if not user or not password_ok:
-            return {"Error": "Credenciales inválidas"}, 401
+            if user.bloqueado:
+                registrar_intento_login(cursor, user.userId, email, False, "CUENTA_BLOQUEADA")
+                return _respuesta_bloqueo(user.segundosBloqueo)
 
-        if not bool(user.ActiveFlg):
-            return {"Error": "Usuario no vigente en sistema"}, 401
+            if user.bloqueadoHasta is not None:
+                limpiar_bloqueo(cursor, user.userId)
 
-        with db_cursor() as cursor:
+            if not _verify_password(password, user.password):
+                bloqueada = registrar_fallo_login(cursor, user.userId)
+                registrar_intento_login(cursor, user.userId, email, False, "CLAVE_INCORRECTA")
+                if bloqueada:
+                    registrar_log(
+                        cursor, "AUTH", "CUENTA_BLOQUEADA",
+                        usuario_id=user.userId, entidad="usuario", entidad_id=user.userId,
+                        resultado="DENEGADO",
+                        datos_nuevos={
+                            "intentosFallidos": MAX_LOGIN_ATTEMPTS,
+                            "minutosBloqueo": LOCK_MINUTES,
+                        },
+                    )
+                    return _respuesta_bloqueo()
+                return {"Error": "Credenciales inválidas"}, 401
+
+            if not bool(user.ActiveFlg):
+                registrar_intento_login(cursor, user.userId, email, False, "USUARIO_INACTIVO")
+                return {"Error": "Usuario no vigente en sistema"}, 401
+
+            # Credenciales correctas
+            registrar_intento_login(cursor, user.userId, email, True)
+            limpiar_bloqueo(cursor, user.userId)
+
             if bool(user.changePassFlg):
                 token = _create_reset_token(cursor, user.userId)
                 return {
@@ -257,6 +348,7 @@ def login_user(data):
         logger.exception("Error en login")
         return {"Error": "Error interno"}, 500
 
+
 def perfil_user(user_id):
     try:
         with db_cursor() as cursor:
@@ -278,6 +370,7 @@ def perfil_user(user_id):
     except Exception:
         logger.exception("Error obteniendo perfil del usuario %s", user_id)
         return {"Mensaje": "Error obteniendo perfil"}, 500
+
 
 def val_change_pass_service(token):
     try:
@@ -307,6 +400,23 @@ def cambiar_contraseña_service(token, data):
 
     try:
         with db_cursor() as cursor:
+            row = _fetch_token(cursor, token_hash)
+            error = _token_error(row)
+            if error:
+                return error
+            user_id = row.usuarioId
+
+            if password_en_historial(cursor, user_id, password):
+                registrar_log(
+                    cursor, "AUTH", "PASSWORD_CAMBIO",
+                    usuario_id=user_id, entidad="usuario", entidad_id=user_id,
+                    resultado="DENEGADO",
+                    mensaje_error="Contraseña coincide con una de las últimas utilizadas",
+                )
+                return {
+                    "Mensaje": "La contraseña no puede ser igual a una de las últimas 3 utilizadas"
+                }, 422
+
             cursor.execute(
                 f"""
                 UPDATE {T_TOKEN}
@@ -321,16 +431,18 @@ def cambiar_contraseña_service(token, data):
                 raise ServiceError(*(error or ({"Mensaje": "No se pudo validar Token"}, 400)))
 
             cursor.execute(
-                f"SELECT usuarioId FROM {T_TOKEN} WHERE tokenHash = ?", (token_hash,)
-            )
-            user_id = cursor.fetchone()[0]
-
-            cursor.execute(
-                f"UPDATE {T_USUARIO} SET [password] = ?, [changePassFlg] = 0 WHERE userId = ?",
+                f"""
+                UPDATE {T_USUARIO}
+                SET [password] = ?, [changePassFlg] = 0,
+                    [intentosFallidos] = 0, [bloqueadoHasta] = NULL
+                WHERE userId = ?
+                """,
                 (hashed_pw, user_id),
             )
             if cursor.rowcount != 1:
                 raise ServiceError({"Mensaje": "No se encontró usuario"}, 404)
+
+            guardar_password_historial(cursor, user_id, hashed_pw, "RESET_TOKEN", user_id)
 
             cursor.execute(
                 f"""
@@ -339,6 +451,12 @@ def cambiar_contraseña_service(token, data):
                 WHERE usuarioId = ? AND usado = 0 AND fechaExpiracion > GETDATE()
                 """,
                 (user_id,),
+            )
+
+            registrar_log(
+                cursor, "AUTH", "PASSWORD_CAMBIO",
+                usuario_id=user_id, entidad="usuario", entidad_id=user_id,
+                datos_nuevos={"motivo": "RESET_TOKEN"},
             )
 
         return {"Mensaje": "Contraseña cambiada con exito"}, 200
@@ -370,6 +488,10 @@ def recuperar_contraseña_service(mail):
                 return respuesta_generica
 
             token = _create_reset_token(cursor, user.userId)
+            registrar_log(
+                cursor, "AUTH", "PASSWORD_RECUPERACION_SOLICITADA",
+                usuario_id=user.userId, entidad="usuario", entidad_id=user.userId,
+            )
 
         _send_mail_async(
             "cambio-contraseña",
@@ -384,10 +506,15 @@ def recuperar_contraseña_service(mail):
         logger.exception("Error solicitando cambio de contraseña")
         return {"Mensaje": "Error solicitando cambio de contraseña"}, 500
 
-def buscar_usuario_service(rut, mail, permisos):
+
+def buscar_usuario_service(rut, mail, permisos, actor_id=None):
     if not 'GESTIONAR_USUARIOS' in permisos:
+        registrar_log_aparte(
+            "USUARIO", "USUARIO_BUSCAR", usuario_id=actor_id, entidad="usuario",
+            resultado="DENEGADO", mensaje_error="Sin permiso GESTIONAR_USUARIOS",
+        )
         return {
-            'Mensaje':'Usuario sin privilegios'
+            'Mensaje': 'Usuario sin privilegios'
         }, 401
     sql = f"SELECT [userId] FROM {T_USUARIO} "
 
@@ -399,26 +526,31 @@ def buscar_usuario_service(rut, mail, permisos):
         sql += "WHERE userMail = ?"
     else:
         return {
-            'Mensaje':'Error validando datos'
+            'Mensaje': 'Error validando datos'
         }, 406
 
     try:
         with db_cursor() as cursor:
-            cursor.execute(sql, (busqueda))
+            cursor.execute(sql, (busqueda,))
             row = cursor.fetchone()
             if not row:
-                return {'Mensaje':'Usuario no encontrado'}, 404
+                return {'Mensaje': 'Usuario no encontrado'}, 404
             user, s = perfil_user(row[0])
 
             return user, s
-        
+
     except Exception:
-        logger.exception("Error obteniendo perfil del usuario %s", data)
+        logger.exception("Error obteniendo perfil del usuario %s", busqueda)
         return {"Mensaje": "Error obteniendo perfil"}, 500
 
 
-def modificar_usuario_service(user_id, data, permisos):
+def modificar_usuario_service(user_id, data, permisos, actor_id=None):
     if 'MODIFICAR_USUARIOS' not in permisos:
+        registrar_log_aparte(
+            "USUARIO", "USUARIO_MODIFICAR", usuario_id=actor_id, entidad="usuario",
+            entidad_id=user_id, resultado="DENEGADO",
+            mensaje_error="Sin permiso MODIFICAR_USUARIOS",
+        )
         return {
             'Mensaje': 'Usuario sin privilegios'
         }, 403
@@ -466,7 +598,7 @@ def modificar_usuario_service(user_id, data, permisos):
     )
 
     sql = f"""
-        UPDATE [MesaDeAyuda].[dbo].[usuario]
+        UPDATE {T_USUARIO}
         SET {asignaciones}
         WHERE [userId] = ?
     """
@@ -474,14 +606,33 @@ def modificar_usuario_service(user_id, data, permisos):
     valores = list(campos.values())
     valores.append(user_id)
 
+    columnas_sql = ', '.join(f'[{columna}]' for columna in campos)
+
     try:
         with db_cursor() as cursor:
+            cursor.execute(
+                f"SELECT {columnas_sql} FROM {T_USUARIO} WHERE [userId] = ?",
+                (user_id,),
+            )
+            previo = cursor.fetchone()
+            if not previo:
+                return {
+                    'Mensaje': 'Usuario no encontrado'
+                }, 404
+            anteriores = dict(zip(campos.keys(), previo))
+
             cursor.execute(sql, valores)
 
             if cursor.rowcount == 0:
                 return {
                     'Mensaje': 'Usuario no encontrado'
                 }, 404
+
+            registrar_log(
+                cursor, "USUARIO", "USUARIO_MODIFICAR",
+                usuario_id=actor_id, entidad="usuario", entidad_id=user_id,
+                datos_anteriores=anteriores, datos_nuevos=campos,
+            )
 
         return {
             'Mensaje': 'Usuario modificado correctamente'
@@ -491,6 +642,11 @@ def modificar_usuario_service(user_id, data, permisos):
         logger.warning(
             'Error de integridad al modificar usuario %s',
             user_id
+        )
+        registrar_log_aparte(
+            "USUARIO", "USUARIO_MODIFICAR", usuario_id=actor_id, entidad="usuario",
+            entidad_id=user_id, resultado="ERROR", mensaje_error="Violación de integridad",
+            datos_nuevos=campos,
         )
         return {
             'Mensaje': 'No se pudo modificar el usuario; '
@@ -502,9 +658,15 @@ def modificar_usuario_service(user_id, data, permisos):
             'Error modificando al usuario %s',
             user_id
         )
+        registrar_log_aparte(
+            "USUARIO", "USUARIO_MODIFICAR", usuario_id=actor_id, entidad="usuario",
+            entidad_id=user_id, resultado="ERROR", mensaje_error="Error interno",
+            datos_nuevos=campos,
+        )
         return {
             'Mensaje': 'Error interno modificando al usuario'
         }, 500
+
 
 def obtener_roles_service():
     sql = "SELECT [rolId] ,[rolGlosa] FROM [MesaDeAyuda].[dbo].[rol]"
@@ -518,11 +680,11 @@ def obtener_roles_service():
                 for row in cursor.fetchall()
             ]
             return {
-                'Mensaje':'Roles obtenidos correctamente',
-                'Roles':roles
+                'Mensaje': 'Roles obtenidos correctamente',
+                'Roles': roles
             }, 200
     except Exception:
         logger.exception("Error obteniendo los datos")
         return {
-            'Mensaje':'Error obteniendo los datos'
+            'Mensaje': 'Error obteniendo los datos'
         }, 500

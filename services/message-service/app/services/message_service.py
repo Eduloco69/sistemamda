@@ -4,7 +4,7 @@ from app.database.connection import get_connection
 from app.repositories.message_repository import get_ticket_messages_query, insert_message_query, get_message_by_id_query
 from app.utils.file_utils import save_attachments
 
-def obtener_mensajes_service(ticket_id,user_id):
+def obtener_mensajes_service(ticket_id, user_id):
 
     conn = get_connection()
     cursor = conn.cursor()
@@ -20,66 +20,35 @@ def obtener_mensajes_service(ticket_id,user_id):
             FROM ticket
             WHERE ticketId = ?
             """,
-            ticket_id
+            (ticket_id,)
         )
         ticket = cursor.fetchone()
 
         if not ticket:
-            return {
-                "Mensaje": "Ticket no encontrado"
-            }, 404
+            return {"Mensaje": "Ticket no encontrado"}, 404
 
-        """allowed_users = [
-            ticket.usuarioTicketCreacion,
-            ticket.usuarioTicketAsignado,
-            ticket.usuarioSolicitudTicket
-        ]
-
-        if user_id not in allowed_users:
-            return {
-                "Mensaje": "No autorizado"
-            }, 403"""
-
-        messages = get_ticket_messages_query(
-            cursor,
-            ticket_id
-        )
+        messages = get_ticket_messages_query(cursor, ticket_id)
 
         result = []
 
         for row in messages:
             result.append({
-                "mensajeId":row.mensajeId,
-                "ticketId":row.ticketId,
-                "mensaje":row.mensaje,
-                "fechaMensaje":str(row.fechaMensaje),
+                "mensajeId": row["mensajeId"],
+                "ticketId": row["ticketId"],
+                "mensaje": row["mensaje"],
+                "fechaMensaje": str(row["fechaMensaje"]),
                 "usuario": {
-                    "userId":row.userId,
-                    "nombre":row.nombreCompleto
+                    "userId": row["userId"],
+                    "nombre": row["nombreCompleto"],
                 },
-                "mine":row.userId == user_id,
-                "archivo":{
-                    "archivoId":row.adjuntoId,
-                    "nomArchivo":row.nomOriginal,
-                    "extension":row.tipoArchivo
-                }
+                "mine": row["userId"] == user_id,
+                "archivos": row["archivos"],
             })
 
         return {
-            "Mensaje":
-                "Mensajes obtenidos correctamente",
-            "mensajes":
-                result
+            "Mensaje": "Mensajes obtenidos correctamente",
+            "mensajes": result,
         }
-
-
-    except Exception as e:
-        return {
-            "Mensaje":
-                "Error obteniendo mensajes",
-            "Error":
-                str(e)
-        }, 400
 
     finally:
         cursor.close()

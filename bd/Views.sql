@@ -45,7 +45,8 @@ CREATE OR ALTER VIEW v_lista_tickets as (
         ON (a.usuarioTicketAsignado = asig.userId)
       LEFT JOIN [MesaDeAyuda].[dbo].[usuario] crea
         ON (a.usuarioTicketCreacion = crea.userId)
-);
+)
+GO
 
 CREATE OR ALTER VIEW v_detalle_tickets as (
     SELECT [ticketId]
@@ -57,6 +58,7 @@ CREATE OR ALTER VIEW v_detalle_tickets as (
           ,c.[tipoTicket]
           ,d.[idPrioridad]
           ,d.[prioridadTicket]
+          ,f.color
           ,f.[categoriaId]
           ,f.[categoria]
           ,e.subCat
@@ -103,7 +105,8 @@ CREATE OR ALTER VIEW v_detalle_tickets as (
         ON (a.usuarioTicketAsignado = asig.userId)
       LEFT JOIN [MesaDeAyuda].[dbo].[usuario] crea
         ON (a.usuarioTicketCreacion = crea.userId)
-);
+)
+GO
 
 CREATE OR ALTER VIEW v_tickets_por_estado as (
     SELECT  a.estadoTicketId,
@@ -114,13 +117,15 @@ CREATE OR ALTER VIEW v_tickets_por_estado as (
 	    ON a.estadoTicketId = b.estadoTicket
       GROUP BY  estadoTicketId,
                 a.estadoTicket
-);
+)
+GO
 
 CREATE OR ALTER VIEW v_tickets_hoy as (
     SELECT count(*) as 'TicketsHoy' 
     FROM [MesaDeAyuda].[dbo].[ticket] 
     WHERE convert(varchar(10), fechaCreacionTicket, 102) = convert(varchar(10), getdate(), 102)
-);
+)
+GO
 
 CREATE OR ALTER VIEW v_tickets_ultimos_30_dias AS 
 WITH ultimos_30_dias AS (
@@ -147,7 +152,8 @@ SELECT
     ISNULL(t.cantidad, 0) AS 'CantTickets'
 FROM ultimos_30_dias d
 LEFT JOIN tickets_por_dia t
-    ON d.fecha = t.fecha;
+    ON d.fecha = t.fecha
+GO
 
 CREATE OR ALTER VIEW v_tickets_por_categoria AS 
 SELECT	a.categoriaId,		
@@ -159,7 +165,8 @@ LEFT JOIN [MesaDeAyuda].[dbo].[subCategoriaTicket] b
 LEFT JOIN [MesaDeAyuda].[dbo].[ticket] c
 	ON (b.subCatId = c.subcategoriaTicket)
 GROUP BY	a.categoriaId,		
-			a.categoria;
+			a.categoria
+GO
 
 CREATE OR ALTER VIEW v_info_ticket_mail AS (
     SELECT t.ticketId as 'ticket_id',
@@ -185,7 +192,8 @@ CREATE OR ALTER VIEW v_info_ticket_mail AS (
         ON (sc.categoriaId = c.categoriaId)
       LEFT JOIN [MesaDeAyuda].[dbo].tipoTicket tt
         ON (t.tipoTicket = tt.tipoTicketId)
-);
+)
+GO
 
 CREATE OR ALTER VIEW v_derivaciones_tickets AS (
     SELECT  [derivacionId]
@@ -196,13 +204,14 @@ CREATE OR ALTER VIEW v_derivaciones_tickets AS (
             ,[nroTicket]
             ,[fechaDerivacion]
             ,[comentario]
-            ,[fechaFinalización]
+            ,[fechaFinalizacion]
             ,[derivacionFinalizada]
     FROM [MesaDeAyuda].[dbo].[derivacionTicket] dt
     LEFT JOIN [MesaDeAyuda].[dbo].[empresas] e 
         ON (dt.empresaId = e.empresaId)
     WHERE dt.[activo] = 1
-);
+)
+GO
 
 CREATE OR ALTER VIEW v_solicitantes AS (
     SELECT userId 
@@ -224,4 +233,5 @@ CREATE OR ALTER VIEW v_solicitantes AS (
           ,NULL
           ,NULL
       FROM [MesaDeAyuda].[dbo].[solicitante]
-);
+)
+GO

@@ -10,6 +10,7 @@ def get_categoria():
     return obtener_categorias()
 
 @categoria_bp.route("", methods=['POST'])
+@auth_required
 def post_categoria():
     return crear_categoria()
 
@@ -24,9 +25,11 @@ def get_subcategoria(categoria_id):
     return obtener_subcategorias(categoria_id)
 
 @categoria_bp.route("/subcategoria/<int:categoria_id>", methods=['POST'])
+@auth_required
 def post_subcategoria(categoria_id):
     return crear_subcategoria(categoria_id)
 
 @categoria_bp.route("/subcategoria/<int:subcategoria_id>", methods=['PUT'])
+@auth_required
 def put_subcategoria(subcategoria_id):
     return editar_subcategoria(subcategoria_id)

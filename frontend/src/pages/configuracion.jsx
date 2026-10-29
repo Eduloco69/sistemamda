@@ -1,257 +1,100 @@
-import { useNavigate } from "react-router-dom"
 
-import "../styles/Configuracion.css"
+import { useNavigate } from "react-router-dom";
+import {
+  Ticket,
+  SlidersHorizontal,
+  Building2,
+  Building,
+  Network,
+  ChevronRight,
+} from "lucide-react";
 
-
-function SettingsIcon({ type }) {
-
-  const icons = {
-
-    ticket: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M4 4h16v16H4z" />
-        <path d="M8 8h8" />
-        <path d="M8 12h8" />
-        <path d="M8 16h5" />
-      </svg>
-    ),
-
-    category: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M4 5h16" />
-        <path d="M4 12h16" />
-        <path d="M4 19h16" />
-        <circle cx="8" cy="5" r="2" />
-        <circle cx="15" cy="12" r="2" />
-        <circle cx="10" cy="19" r="2" />
-      </svg>
-    ),
-
-    company: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M3 21h18" />
-        <path d="M5 21V5l7-3 7 3v16" />
-        <path d="M9 9h1" />
-        <path d="M14 9h1" />
-        <path d="M9 13h1" />
-        <path d="M14 13h1" />
-        <path d="M10 21v-4h4v4" />
-      </svg>
-    ),
-
-    department: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <rect
-          x="3"
-          y="4"
-          width="18"
-          height="16"
-          rx="2"
-        />
-
-        <path d="M8 8h8" />
-        <path d="M8 12h8" />
-        <path d="M8 16h4" />
-      </svg>
-    ),
-
-    arrow: (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="m9 18 6-6-6-6" />
-      </svg>
-    )
-
-  }
-
-
-  return icons[type]
-
-}
-
+import "../styles/Configuracion.css";
 
 export default function Configuracion() {
-
-  const navigate =
-    useNavigate()
-
+  const navigate = useNavigate();
 
   const opciones = [
-
     {
       id: "tipos-ticket",
-
-      titulo:
-        "Tipo de tickets",
-
+      titulo: "Tipo de tickets",
       descripcion:
         "Administra los tipos de tickets disponibles en el sistema.",
-
-      icon:
-        "ticket",
-
-      ruta:
-        "/configuracion/tipos-ticket"
+      icon: Ticket,
+      ruta: "/configuracion/tipos-ticket",
     },
-
     {
       id: "categorias",
-
-      titulo:
-        "Categorías y subcategorías",
-
+      titulo: "Categorías y subcategorías",
       descripcion:
         "Administra las categorías y subcategorías de los tickets.",
-
-      icon:
-        "category",
-
-      ruta:
-        "/configuracion/categorias"
+      icon: SlidersHorizontal,
+      ruta: "/configuracion/categorias",
     },
-
     {
       id: "empresas",
-
-      titulo:
-        "Empresas",
-
+      titulo: "Empresas",
       descripcion:
         "Administra las empresas asociadas al sistema.",
-
-      icon:
-        "company",
-
-      ruta:
-        "/configuracion/empresas"
+      icon: Building2,
+      ruta: "/configuracion/empresas",
     },
-
     {
       id: "departamentos",
-
-      titulo:
-        "Departamentos",
-
+      titulo: "Departamentos",
       descripcion:
         "Administra los departamentos de las empresas.",
-
-      icon:
-        "department",
-
-      ruta:
-        "/configuracion/departamentos"
-    }
-
-  ]
-
+      icon: Network,
+      ruta: "/configuracion/departamentos",
+    },
+    {
+      id: "sucursales",
+      titulo: "Sucursales",
+      descripcion:
+        "Administra las sucursales asociadas a las empresas.",
+      icon: Building,
+      ruta: "/configuracion/sucursales",
+    },
+  ];
 
   return (
-
     <div className="configuracion-page">
-
       <div className="configuracion-header">
-
-        <h1>
-          Configuración
-        </h1>
+        <h1>Configuración</h1>
 
         <p>
           Administra las opciones generales del sistema.
         </p>
-
       </div>
-
 
       <div className="configuracion-list">
+        {opciones.map((opcion) => {
+          const Icon = opcion.icon;
 
-        {opciones.map(opcion => (
+          return (
+            <button
+              key={opcion.id}
+              type="button"
+              className="configuracion-option"
+              onClick={() => navigate(opcion.ruta)}
+            >
+              <div className="configuracion-option-icon">
+                <Icon size={24} strokeWidth={2} />
+              </div>
 
-          <button
+              <div className="configuracion-option-content">
+                <h2>{opcion.titulo}</h2>
 
-            key={opcion.id}
+                <p>{opcion.descripcion}</p>
+              </div>
 
-            className="configuracion-option"
-
-            onClick={() =>
-              navigate(
-                opcion.ruta
-              )
-            }
-
-          >
-
-            <div className="configuracion-option-icon">
-
-              <SettingsIcon
-                type={opcion.icon}
-              />
-
-            </div>
-
-
-            <div className="configuracion-option-content">
-
-              <h2>
-                {opcion.titulo}
-              </h2>
-
-              <p>
-                {opcion.descripcion}
-              </p>
-
-            </div>
-
-
-            <div className="configuracion-option-arrow">
-
-              <SettingsIcon
-                type="arrow"
-              />
-
-            </div>
-
-          </button>
-
-        ))}
-
+              <div className="configuracion-option-arrow">
+                <ChevronRight size={22} strokeWidth={2} />
+              </div>
+            </button>
+          );
+        })}
       </div>
-
     </div>
-
-  )
-
+  );
 }

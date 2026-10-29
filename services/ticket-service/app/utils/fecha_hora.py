@@ -3,7 +3,6 @@ from zoneinfo import ZoneInfo
 
 ZONA_CHILE = ZoneInfo("America/Santiago")
 
-
 def fecha_chile(valor):
     if valor is None:
         return None
@@ -12,7 +11,6 @@ def fecha_chile(valor):
         return valor.replace(tzinfo=ZONA_CHILE).isoformat()
 
     return valor
-
 
 def formatear_fechas(data):
     if isinstance(data, dict):

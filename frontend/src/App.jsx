@@ -19,6 +19,7 @@ import RecuperarContraseña from "./pages/RecuperarContraseña"
 import TiposTicket from "./pages/TiposTicket"
 import Departamentos from "./pages/Departamentos"
 import Usuarios from "./pages/Usuarios"
+import Sucursales from "./pages/Sucursales"
 
 import useAuth from "./hooks/useAuth"
 
@@ -171,6 +172,11 @@ export default function App() {
         <Route
           path="/configuracion/departamentos"
           element={<Departamentos />}
+        />
+
+        <Route
+          path="/configuracion/sucursales"
+          element={<Sucursales />}
         />
 
         <Route

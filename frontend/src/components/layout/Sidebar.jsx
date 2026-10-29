@@ -6,7 +6,8 @@ import {
   ClipboardList,
   Users,
   BarChart3,
-  Settings
+  Settings,
+  FileSpreadsheet
 } from "lucide-react"
 
 import {useNavigate} from "react-router-dom"
@@ -58,6 +59,13 @@ export default function Sidebar() {
       label:"Dashboard",
       icon: BarChart3,
       route:"/dashboard"
+    },
+
+    {
+      permission:"VER_TICKETS_TODOS",
+      label:"Reportes",
+      icon: FileSpreadsheet,
+      route:"/reportes"
     },
 
     {

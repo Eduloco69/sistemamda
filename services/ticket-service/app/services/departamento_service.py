@@ -1,109 +1,89 @@
-from app.database.connection import get_connection
+from app.utils.catalogos import (
+    actualizar_registro,
+    bit_o_mantener,
+    error_respuesta,
+    insertar_registro,
+    validar_texto,
+)
+from app.utils.db import db_cursor
+
+T_DEPARTAMENTO = "[MesaDeAyuda].[dbo].[departamento]"
 
 def ver_departamentos_service():
-    sql = 'SELECT * FROM [MesaDeAyuda].[dbo].[departamento]'
-
-    conn = None
-    cursor = None
     try:
-        conn = get_connection()
-        cursor = conn.cursor()
+        with db_cursor() as cursor:
+            cursor.execute(f'SELECT * FROM {T_DEPARTAMENTO}')
+            columns = [col[0] for col in cursor.description]
+            departamentos = [dict(zip(columns, row)) for row in cursor.fetchall()]
 
-        cursor.execute(sql)
-        columns = [col[0] for col in cursor.description]
-        departamentos = [
-            dict(zip(columns, row))
-            for row in cursor.fetchall()
-        ]
         return {
-            'Mensaje':'Departamentos obtenidad correctamente',
-            'Departamentos':departamentos
+            'Mensaje': 'Departamentos obtenidad correctamente',
+            'Departamentos': departamentos
         }, 200
     except Exception as e:
-        return {
-            'Mensaje':'Error obteniendo datos',
-            'Error':str(e)
-        }
-    finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
+        return error_respuesta('Error obteniendo datos', e)
 
-def crear_departamento_service(data):
-    sql = """INSERT INTO [MesaDeAyuda].[dbo].[departamento] 
-            ([nombre], [tipoDepartamento])
-            OUTPUT INSERTED.departamentoId
-            VALUES (?,?)
-            """
 
-    nombre = data.get('nombre')
-    tipo_departamento = data.get('tipoDepartamento')
+def crear_departamento_service(data, user_id=None):
+    """user_id (del JWT) es opcional y solo se usa para auditoría."""
+    data = data or {}
 
-    if not nombre or not tipo_departamento:
-        return {
-            'Mensaje':'Faltan datos obligatorios'
-        }, 406
-    
-    conn = None
-    cursor = None
-    try:
-        conn = get_connection()
-        cursor = conn.cursor()
+    nombre, error = validar_texto(data.get('nombre'), 'El nombre', 50)
+    if error:
+        return {'Mensaje': error}, 406
 
-        cursor.execute(sql, (nombre, tipo_departamento))
-        row = cursor.fetchone()
-
-        conn.commit()
-
-        return {
-            'Mensaje':'Departamento creado con exito',
-            'departamentoId':row[0]
-        }, 200
-    except Exception as e:
-        return {
-            'Mensaje':'Error creando departamento',
-            'Error':str(e)
-        }, 400
-    finally:
-        if cursor:
-            cursor.close()
-        if conn:
-            conn.close()
-
-def editar_departamento_service(departamento_id, data):
-    sql = """UPDATE [MesaDeAyuda].[dbo].[departamento] SET 
-            nombre = ?,
-            tipoDepartamento = ?,
-            activo = ?
-            WHERE departamentoId = ?"""
-
-    nombre = data.get('nombre')
-    tipo_departamento = data.get('tipoDepartamento')
-    activo = bool(data.get('activo'))
-
-    if not nombre or not tipo_departamento or activo is None:
-        return {
-            'Mensaje':'Faltan datos obligatorios'
-        }, 406
-
-    conn = None
-    cursor = None
+    tipo_departamento, error = validar_texto(
+        data.get('tipoDepartamento'), 'El tipo de departamento', 20
+    )
+    if error:
+        return {'Mensaje': error}, 406
 
     try:
-        conn = get_connection()
-        cursor = conn.cursor()
+        with db_cursor() as cursor:
+            nuevo_id = insertar_registro(
+                cursor, T_DEPARTAMENTO, 'departamentoId',
+                {'nombre': nombre, 'tipoDepartamento': tipo_departamento},
+                entidad='departamento', accion='DEPARTAMENTO_CREAR', user_id=user_id,
+            )
 
-        cursor.execute(sql, (nombre, tipo_departamento, activo, departamento_id))
-
-        conn.commit()
-        
         return {
-            'Mensaje':'Registro modificado con exito'
+            'Mensaje': 'Departamento creado con exito',
+            'departamentoId': nuevo_id
         }, 200
+    except Exception as e:
+        return error_respuesta('Error creando departamento', e, accion='DEPARTAMENTO_CREAR',
+                               user_id=user_id, entidad='departamento')
+
+
+def editar_departamento_service(departamento_id, data, user_id=None):
+    data = data or {}
+
+    nombre, error = validar_texto(data.get('nombre'), 'El nombre', 50)
+    if error:
+        return {'Mensaje': error}, 406
+
+    tipo_departamento, error = validar_texto(
+        data.get('tipoDepartamento'), 'El tipo de departamento', 20
+    )
+    if error:
+        return {'Mensaje': error}, 406
+
+    try:
+        with db_cursor() as cursor:
+            existe = actualizar_registro(
+                cursor, T_DEPARTAMENTO, 'departamentoId', departamento_id,
+                {
+                    'nombre': nombre,
+                    'tipoDepartamento': tipo_departamento,
+                    'activo': bit_o_mantener(data, 'activo'),
+                },
+                entidad='departamento', accion='DEPARTAMENTO_EDITAR', user_id=user_id,
+            )
+            if not existe:
+                return {'Mensaje': 'Departamento no encontrado'}, 404
+
+        return {'Mensaje': 'Registro modificado con exito'}, 200
 
     except Exception as e:
-        return {
-            'Mensaje':'Error modificando registro',
-            'Error':str(e)
-        }, 200
+        return error_respuesta('Error modificando registro', e, accion='DEPARTAMENTO_EDITAR',
+                               user_id=user_id, entidad='departamento', entidad_id=departamento_id)

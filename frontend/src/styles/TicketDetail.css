@@ -750,3 +750,51 @@
     flex-direction: column;
   }
 }
+
+
+/* ---------- Cambios solicitados: imágenes, estados, historial y chat bloqueado ---------- */
+.badge.status {
+  background: #F0F2F8;
+  color: #25336D;
+  border: 1px solid #D9DEEB;
+}
+.badge.status.abierto { color: #25336D; background: #E8ECFA; border-color: #C7D0F0; }
+.badge.status.anulado { color: #A52A32; background: #FCEBEC; border-color: #F3C5C8; }
+.badge.status.asignado { color: #2459A9; background: #E8F1FD; border-color: #C5D9F7; }
+.badge.status.gestion { color: #8A5A00; background: #FFF4D6; border-color: #F1D99B; }
+.badge.status.derivado { color: #6941A5; background: #F1EAFB; border-color: #D9C8F2; }
+.badge.status.resuelto { color: #237347; background: #E6F5EC; border-color: #BDE5CC; }
+.badge.status.reabierto { color: #A64B13; background: #FFF0E4; border-color: #F3CEB5; }
+.badge.status.cerrado { color: #515B6B; background: #EDF0F4; border-color: #D6DCE5; }
+
+.message-archivo-imagen { flex-wrap: wrap; max-width: 100%; }
+.archivo-imagen-enlace { display: block; flex: 1 1 100%; min-width: 0; }
+.archivo-imagen-chat { display: block; width: auto; max-width: 100%; max-height: 320px; object-fit: contain; border-radius: 7px; }
+
+.chat-input-row input:disabled { background: #EDF0F4; color: #7A8290; cursor: not-allowed; }
+.chat-input-row button:disabled, .clip-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.historial-modal .ticket-modal-header h2 { display: flex; align-items: center; gap: 9px; }
+.historial-body { min-height: 180px; max-height: 65vh; }
+.historial-mensaje { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 36px 16px; color: var(--muted); text-align: center; }
+.historial-spinner { animation: historial-giro 1s linear infinite; }
+@keyframes historial-giro { to { transform: rotate(360deg); } }
+.historial-lista { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; list-style: none; }
+.historial-item { position: relative; display: flex; gap: 13px; padding: 0 0 22px; }
+.historial-item:not(:last-child)::before { position: absolute; top: 13px; bottom: -1px; left: 5px; width: 2px; background: #E1E5EF; content: ""; }
+.historial-indicador { position: relative; z-index: 1; flex: 0 0 12px; width: 12px; height: 12px; margin-top: 4px; border: 2px solid #25336D; border-radius: 50%; background: #fff; }
+.historial-contenido { flex: 1; min-width: 0; }
+.historial-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.historial-campo { padding: 4px 8px; border-radius: 5px; background: #E8ECFA; color: #25336D; font-size: 11px; font-weight: 700; letter-spacing: .03em; }
+.historial-fecha, .historial-usuario, .historial-derivacion span { display: inline-flex; align-items: center; gap: 6px; }
+.historial-fecha { color: var(--muted); font-size: 12px; }
+.historial-descripcion { margin: 0 0 9px; color: var(--text); font-size: 14px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.historial-usuario { color: var(--muted); font-size: 12px; }
+.historial-derivacion { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 9px; color: #25336D; font-size: 12px; }
+.historial-valores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.historial-valores > div { min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: 7px; background: #F8F9FB; }
+.historial-valores span { display: block; margin-bottom: 5px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.historial-valores p { margin: 0; color: var(--text); font-size: 12px; white-space: pre-line; overflow-wrap: anywhere; }
+.historial-error { padding: 18px 0; color: #991b1b; }
+.historial-error button { padding: 8px 12px; border: 1px solid var(--navy); border-radius: 7px; background: var(--navy); color: #fff; cursor: pointer; }
+@media (max-width: 520px) { .historial-valores { grid-template-columns: 1fr; } }

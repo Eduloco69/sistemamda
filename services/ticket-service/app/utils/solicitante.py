@@ -1,9 +1,15 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
+
 def find_usuario_by_email(cursor, correo):
 
     cursor.execute(
         """
-        SELECT	userId,
-                userNom + ' ' + userApPat + ' ' + userApMat as 'Nombre',
+        SELECT  userId,
+                -- CONCAT tolera NULL (sin 2º apellido); el operador + devolvía NULL
+                LTRIM(RTRIM(CONCAT(userNom, ' ', userApPat, ' ', userApMat))) AS Nombre,
                 userTelMovil
         FROM usuario
         WHERE userMail = ?
@@ -18,9 +24,9 @@ def find_usuario_by_email(cursor, correo):
 
     return {
         "userId": row[0],
-        "nombre":row[1],
-        "telefono":row[2]
-        }
+        "nombre": row[1],
+        "telefono": row[2]
+    }
 
 
 def find_solicitante_by_email(cursor, correo):
@@ -75,18 +81,15 @@ def insert_solicitante(cursor, solicitante_info):
         )
     )
 
-    row = cursor.fetchone()
-
-    return row[0]
+    return cursor.fetchone()[0]
 
 
 def update_solicitante(cursor, solicitante_id, solicitante_info):
-
     cursor.execute(
         """
         UPDATE solicitante
-        SET nombre = ?,
-            telefono = ?
+        SET nombre = COALESCE(?, nombre),
+            telefono = COALESCE(?, telefono)
         WHERE solicitanteId = ?
         """,
         (
@@ -96,17 +99,18 @@ def update_solicitante(cursor, solicitante_id, solicitante_info):
         )
     )
 
+
 def resolve_solicitante(cursor, solicitante_info):
 
-    print('Revisando correo')
+    correo = (solicitante_info.get("correo") or "").strip().lower()
 
-    correo = solicitante_info.get("correo")
+    if not correo:
+        raise ValueError("Falta el correo del solicitante")
 
-    print(f'correo solicitante: {correo}')
+    solicitante_info = {**solicitante_info, "correo": correo}
 
     usuario = find_usuario_by_email(cursor, correo)
-
-    print(f'Usuario encontrado: {usuario}')
+    logger.debug("Usuario encontrado para %s: %s", correo, usuario)
 
     if usuario:
         return {

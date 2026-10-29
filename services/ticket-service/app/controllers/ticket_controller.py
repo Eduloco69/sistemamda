@@ -48,17 +48,24 @@ def obtener_tipo_ticket():
     return jsonify(r), s
 
 def crear_tipo_ticket():
+    user_data = request.user
+    user_id = user_data.get('userId')
     data = request.json
-    r, s = crear_tipo_ticket_service(data)
+    r, s = crear_tipo_ticket_service(data, user_id)
     return jsonify(r), s
 
 def editar_tipo_ticket(id):
+    user_data = request.user
+    user_id = user_data.get('userId')
     data = request.json
-    r, s = editar_tipo_ticket_service(data, id)
+    r, s = editar_tipo_ticket_service(data, id, user_id)
     return jsonify(r), s
 
 def archivo_controller(adjunto_id):
-    return obtener_archivos_service(adjunto_id)
+    user_data = request.user
+    user_id = user_data.get('userId')
+    permisos = user_data.get('permisos', [])
+    return obtener_archivos_service(adjunto_id, user_id, permisos)
 
 def asignar_ticket_controller(ticket_id):
     user = request.user
@@ -104,4 +111,11 @@ def finalizar_derivacion_controller(derivacion_id):
     permisos = user.get("permisos", [])
 
     r, s = finalizar_derivacion_service(derivacion_id, user_id, permisos)
+    return jsonify(r), s
+
+def obtener_historial_controller(ticket_id):
+    user_data = request.user
+    user_id = user_data.get('userId')
+    permisos = user_data.get('permisos', [])
+    r, s = obtener_historial_ticket_service(ticket_id, user_id, permisos)
     return jsonify(r), s
