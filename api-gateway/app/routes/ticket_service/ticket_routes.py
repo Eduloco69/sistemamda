@@ -69,3 +69,15 @@ def finalizar_derivacion(derivacion_id):
 @ticket_bp.route("/<int:ticket_id>/historial", methods=['GET'])
 def obtener_historial(ticket_id):
     return proxy_request(f"{TICKET_SERVICE}/ticket/{ticket_id}/historial")
+
+@ticket_bp.route("/exportar", methods=['GET'])
+def expotar_tickets_xlsx():
+    return proxy_request(f"{TICKET_SERVICE}/ticket/exportar")
+
+@ticket_bp.route("/autocierre", methods=['POST'])
+def cerrar_tickets_resueltos():
+    return proxy_request(f"{TICKET_SERVICE}/ticket/autocierre")
+
+@ticket_bp.route("/modificar/<int:ticket_id>", methods=['PUT'])
+def modificar_ticket(ticket_id):
+    return proxy_request(f"{TICKET_SERVICE}/ticket/modificar/{ticket_id}")

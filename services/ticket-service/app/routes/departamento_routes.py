@@ -18,3 +18,18 @@ def crear_departamento():
 @auth_required
 def editar_departamento(id_departamento):
     return editar_departamento_controller(id_departamento)
+
+@departamento_bp.route("/<int:id_departamento>/sucursales", methods=['GET'])
+@auth_required
+def ver_sucursales_departamento(id_departamento):
+    return ver_sucursales_departamento_service(id_departamento)
+
+@departamento_bp.route("/<int:id_departamento>/sucursales", methods=['POST'])
+@auth_required
+def vincular_sucursal_departamento(id_departamento):
+    return vincular_sucursal_departamento_controller(id_departamento)
+
+@departamento_bp.route("/<int:id_departamento>/sucursales", methods=['DELETE'])
+@auth_required
+def desvincular_sucursal_departamento(id_departamento):
+    return desvincular_sucursal_departamento_controller(id_departamento)

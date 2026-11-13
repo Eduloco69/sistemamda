@@ -1,0 +1,19 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# PyTorch solo CPU (imagen mucho más liviana)
+RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Descarga el modelo de embeddings en el build para no depender de internet al arrancar
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')"
+
+COPY . .
+
+EXPOSE 5002
+
+# 1 worker: el modelo vive en memoria; sube --workers si necesitas más concurrencia
+CMD ["gunicorn", "-b", "0.0.0.0:5002", "--workers", "1", "--threads", "4", "--timeout", "60", "run:app"]

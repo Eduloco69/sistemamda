@@ -18,3 +18,7 @@ def cambio_contraseña():
 @mail_bp.route("/creacion-ticket", methods=['POST'])
 def creacion_ticket():
     return creacion_ticket_controller()
+
+@mail_bp.route("/cambio-estado", methods=['POST'])
+def cambio_estado_ticket():
+    return mail_cambio_estado_ticket_controller()

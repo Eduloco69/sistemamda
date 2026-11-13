@@ -96,7 +96,7 @@ INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (6, 'VER_MENU_NUEVO_TICKET', '
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (7, 'VER_MENU_PERFIL', 'Ver perfil propio')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (8, 'CHATBOT', 'Ver y usar el chatbot para crear tickets')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (9, 'CREAR_TICKETS', 'Permite crear tickets propios')
-INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (10, 'CREAT_TICKET_TEC', 'Permite crear tickets a otros usuarios, se asignan automaticamente a quien los envia')
+INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (10, 'CREAR_TICKET_TEC', 'Permite crear tickets a otros usuarios, se asignan automaticamente a quien los envia')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (11, 'CREAR_TICKETS_ADMIN', 'Permite crear tickets a otros usuarios y asignarlos a uno mismo u otro usuario')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (12, 'ASIGNAR_TICKETS', 'Permite asignar un ticket a uno mismo')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (13, 'ASIGNAR_TICKETS_ADMIN', 'Permite asignar un ticket a uno mismo u otro usuario')
@@ -109,6 +109,7 @@ INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (19, 'MODIFICAR_USUARIOS', 'Mo
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (20, 'BLOQUEAR_USUARIOS', 'Bloquear usuarios')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (21, 'GESTIONAR_PARAMETROS', 'Gestionar parametros')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (22, 'MODIFICAR_PARAMETROS', 'Modificar parametros')
+INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (23, 'VER_AUDITORIA', 'Descargar reportes de logs y accesos')
 
 /*Permisos a Administrador*/
 INSERT INTO [MesaDeAyuda].[dbo].[rolPermiso] ([rolId], [permisoId]) VALUES (1, 1);
@@ -133,6 +134,7 @@ INSERT INTO [MesaDeAyuda].[dbo].[rolPermiso] ([rolId], [permisoId]) VALUES (1, 1
 INSERT INTO [MesaDeAyuda].[dbo].[rolPermiso] ([rolId], [permisoId]) VALUES (1, 20);
 INSERT INTO [MesaDeAyuda].[dbo].[rolPermiso] ([rolId], [permisoId]) VALUES (1, 21);
 INSERT INTO [MesaDeAyuda].[dbo].[rolPermiso] ([rolId], [permisoId]) VALUES (1, 22);
+INSERT INTO [MesaDeAyuda].[dbo].[rolPermiso] ([rolId], [permisoId]) VALUES (1, 23);
 INSERT INTO [MesaDeAyuda].[dbo].[rolPermiso] ([rolId], [permisoId]) VALUES (2, 1);
 INSERT INTO [MesaDeAyuda].[dbo].[rolPermiso] ([rolId], [permisoId]) VALUES (2, 2);
 INSERT INTO [MesaDeAyuda].[dbo].[rolPermiso] ([rolId], [permisoId]) VALUES (2, 3);

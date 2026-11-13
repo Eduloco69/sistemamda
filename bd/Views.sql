@@ -64,6 +64,13 @@ CREATE OR ALTER VIEW v_detalle_tickets as (
           ,e.subCat
           ,e.subCatId
           ,CASE
+            WHEN a.ubicacionTicket IS NOT NULL
+                THEN suc.sucursal
+            WHEN a.direccion IS NOT NULL AND a.comuna IS NOT NULL
+                THEN CONCAT(a.direccion,', ', com.comuna)
+            ELSE null
+           END as 'ubicacion'
+          ,CASE
             WHEN a.usuarioSolicitudTicket IS NOT NULL
                 THEN a.usuarioSolicitudTicket
             ELSE a.solicitanteTicket
@@ -105,6 +112,10 @@ CREATE OR ALTER VIEW v_detalle_tickets as (
         ON (a.usuarioTicketAsignado = asig.userId)
       LEFT JOIN [MesaDeAyuda].[dbo].[usuario] crea
         ON (a.usuarioTicketCreacion = crea.userId)
+      LEFT JOIN [MesaDeAyuda].[dbo].[sucursal] suc
+        ON (a.ubicacionTicket = suc.sucursalId)
+      LEFT JOIN [MesaDeAyuda].[dbo].[comunas] com
+        ON (a.comuna = com.comunaId)
 )
 GO
 

@@ -79,3 +79,15 @@ def actualizar_registro(cursor, tabla, pk, id_, campos: dict, *, entidad, accion
         datos_anteriores=anteriores, datos_nuevos=nuevos,
     )
     return True
+
+def entero_positivo(valor, nombre):
+    """Devuelve (int, None) o (None, mensaje_de_error)."""
+    if isinstance(valor, bool):
+        return None, f'{nombre} no es válido'
+    try:
+        numero = int(valor)
+    except (TypeError, ValueError):
+        return None, f'{nombre} no es válido'
+    if numero <= 0:
+        return None, f'{nombre} no es válido'
+    return numero, None

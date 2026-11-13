@@ -49,3 +49,15 @@ def modificar_usuario(user_id):
 @auth_bp.route("/roles", methods=['GET'])
 def obtener_roles():
     return proxy_request(f"{AUTH_SERVICE}/auth/roles")
+
+@auth_bp.route("/exportar/usuarios", methods=['GET'])
+def exportar_usuarios():
+    return proxy_request(f"{AUTH_SERVICE}/auth/exportar/usuarios")
+
+@auth_bp.route("/exportar/logs", methods=['GET'])
+def exportar_logs():
+    return proxy_request(f"{AUTH_SERVICE}/auth/exportar/logs")
+
+@auth_bp.route("/exportar/logins", methods=['GET'])
+def exportar_logins():
+    return proxy_request(f"{AUTH_SERVICE}/auth/exportar/logins")

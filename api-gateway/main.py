@@ -5,6 +5,7 @@ from app import (create_app,socketio)
 from app.sockets.gateway_socket import *
 from app.sockets.message_socket import init_message_socket
 
+from app.routes.ai_service.ai_routes import ia_bp
 from app.routes.auth_service.auth_routes import auth_bp
 from app.routes.ticket_service.ticket_routes import ticket_bp
 from app.routes.ticket_service.empresa_routes import empresa_bp
@@ -18,6 +19,7 @@ FRONTEND_URL = os.getenv('FRONTEND_URL')
 app = create_app()
 CORS(app, resources={r"/*": {"origins": FRONTEND_URL}}, supports_credentials=True)
 
+app.register_blueprint(ia_bp,url_prefix="/ia")
 app.register_blueprint(auth_bp,url_prefix="/auth")
 app.register_blueprint(ticket_bp,url_prefix="/ticket")
 app.register_blueprint(empresa_bp,url_prefix="/empresa")

@@ -54,6 +54,20 @@ services:
     networks:
       - app-net
 
+  ai-service:
+    build: ./ai-service
+    expose:
+      - "5002"
+    env_file:
+      - .env
+    environment:
+      PORT: "5002"
+    volumes:
+      - ./logs/ai-service:/app/logs
+    restart: unless-stopped
+    networks:
+      - app-net
+
   frontend:
     build: ./frontend
     container_name: mda-frontend

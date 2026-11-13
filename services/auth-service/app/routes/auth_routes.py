@@ -57,3 +57,18 @@ def modificar_usuario(user_id):
 @auth_required
 def obtener_roles():
     return obtener_roles_controller()
+
+@auth_bp.route("/exportar/usuarios", methods=['GET'])
+@auth_required
+def exportar_usuarios():
+    return exportar_usuarios_controller()
+
+@auth_bp.route("/exportar/logs", methods=['GET'])
+@auth_required
+def exportar_logs():
+    return exportar_logs_controller()
+
+@auth_bp.route("/exportar/logins", methods=['GET'])
+@auth_required
+def exportar_logins():
+    return exportar_logins_controller()

@@ -10,7 +10,11 @@ def find_usuario_by_email(cursor, correo):
         SELECT  userId,
                 -- CONCAT tolera NULL (sin 2º apellido); el operador + devolvía NULL
                 LTRIM(RTRIM(CONCAT(userNom, ' ', userApPat, ' ', userApMat))) AS Nombre,
-                userTelMovil
+                userTelMovil,
+                modalidad,
+                direccion,
+                comuna,
+                departamentoId
         FROM usuario
         WHERE userMail = ?
         """,
@@ -25,7 +29,11 @@ def find_usuario_by_email(cursor, correo):
     return {
         "userId": row[0],
         "nombre": row[1],
-        "telefono": row[2]
+        "telefono": row[2],
+        "modalidad": row[3],
+        "direccion": row[4],
+        "comuna": row[5],
+        "departamentoId": row[6]
     }
 
 

@@ -1,0 +1,52 @@
+id	subcategoria	descripcion	categoriaId
+1	Ordenadores de sobremesa y portátiles	Fallas en PCs o notebooks	1
+2	Impresoras y escáneres	Problemas de impresión o digitalización	1
+3	Dispositivos móviles	Fallas en celulares o tablets	1
+4	Servidores	Problemas en hardware de servidores	1
+5	Equipos de Red	Fallas en routers, switches, etc.	1
+6	Periféricos	Problemas con mouse, teclado, etc.	1
+7	Dispositivos de almacenamiento	Fallas en discos duros o SSD	1
+8	Equipos de videoconferencia	Problemas con cámaras o micrófonos	1
+9	Problemas de energía	Fallas de batería o alimentación eléctrica	1
+10	Docking stations	Problemas con estaciones de acoplamiento	1
+44	Monitores	Daños o problemas en monitores	1
+45	Proyectores	Daños o problemas en proyectores	1
+46	UPS	Configuración o revisión UPS	1
+11	Aplicaciones de S.O.	Fallas en herramientas del sistema operativo	2
+12	Correo Electrónico	Problemas con clientes de correo	2
+13	Base de datos	Errores o accesos a bases de datos	2
+14	Instalación / actualización de software	Fallas al instalar o actualizar programas	2
+15	Licenciamiento	Problemas con licencias de software	2
+16	Errores de sistema operativo	Fallas generales del sistema operativo	2
+17	Aplicaciones corporativas internas	Problemas en sistemas propios de la empresa	2
+18	Problemas de conectividad	Sin acceso a red	3
+19	Problemas de VPN	Fallas en conexión remota	3
+20	Rendimiento lento de Internet/Red	Lentitud en navegación o red	3
+21	Acceso Wifi	Problemas con red inalámbrica	3
+22	Problemas de LAN cableada	Fallas en conexión por cable	3
+23	Caídas de red general	Interrupciones completas de red	3
+24	Falla punto de red	Corte en cable de red o punto de acceso	3
+25	Problemas con proxy/firewall	Bloqueos o restricciones de red	3
+41	Telefonía fija	Problemas en anexos / actualización	7
+42	Central telefónica / PBX	Problemas en central / Mantención / Configuración	7
+43	Extensiones telefónicas	Configuración de cascadas, ring group , toma de llamados	7
+26	Virus y Malware	Infecciones de software malicioso	4
+27	Acceso no autorizado	Ingresos indebidos a sistemas	4
+28	Intentos de Phishing	Correos o mensajes fraudulentos	4
+29	Gestión de antivirus/EDR	Problemas con herramientas de protección	4
+30	Restablecimiento de contraseñas	Solicitud de cambio de clave	5
+31	Bloqueo de cuentas	Usuario bloqueado	5
+32	Problemas de permiso	Falta de acceso a recursos	5
+33	Baja de usuarios	Eliminación de cuentas	5
+34	Modificación de accesos/roles	Cambios en permisos	5
+35	Acceso remoto	Problemas de acceso desde fuera	6
+36	Interrupción del servicio de correo electrónico	Caídas en servicio de correo	6
+37	Fallos en la copia de seguridad y recuperación	Problemas en respaldos	6
+38	Configuracion de usuarios	Configuración inicial de usuario	6
+39	Solicitud de nuevos servicios TI	Requerimientos de nuevos servicios	6
+40	Gestión de respaldos (restore)	Recuperación de información	6
+47	Reajuste listas de precio	Reajuste dentro de las listas de precio	8
+48	Creación o cambios prestación	Crear o modificar prestación en SiSalud	8
+49	Creación o cambios sucursal	Crear o modificar sucursal en SiSalud	8
+50	Creación / Parametrización profesional	Creación o modificación de profesional convenios, cambio a sociedad, forma de liquidación en SiSalud	8
+51	Corrección Cuentas / Cajas	Modificar estados, fechas, y demas información de cuentas o cajas	8

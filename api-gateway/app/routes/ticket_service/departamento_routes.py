@@ -17,3 +17,15 @@ def crear_departamento():
 @departamento_bp.route("/<int:id_departamento>", methods=['PUT'])
 def editar_departamento(id_departamento):
     return proxy_request(f"{TICKET_SERVICE}/departamento/{id_departamento}")
+
+@departamento_bp.route("/<int:id_departamento>/sucursales", methods=['GET'])
+def ver_sucursales_departamento(id_departamento):
+    return proxy_request(f"{TICKET_SERVICE}/departamento/{id_departamento}/sucursales")
+
+@departamento_bp.route("/<int:id_departamento>/sucursales", methods=['POST'])
+def vincular_sucursal_departamento(id_departamento):
+    return proxy_request(f"{TICKET_SERVICE}/departamento/{id_departamento}/sucursales")
+
+@departamento_bp.route("/<int:id_departamento>/sucursales", methods=['DELETE'])
+def desvincular_sucursal_departamento(id_departamento):
+    return proxy_request(f"{TICKET_SERVICE}/departamento/{id_departamento}/sucursales")

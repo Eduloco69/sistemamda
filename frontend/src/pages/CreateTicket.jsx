@@ -3,13 +3,14 @@ import { useNavigate } from "react-router-dom";
 
 import api from "../services/api";
 import useAuth from "../hooks/useAuth";
+import { COMUNAS_POR_REGION } from "../data/ubicaciones";
 
 import "../styles/CreateTicket.css";
 
 export default function CreateTicket() {
 
     const navigate = useNavigate();
-    const { hasPermission } = useAuth();
+    const { hasPermission, user } = useAuth();
 
     const [tipos, setTipos] = useState([]);
     const [categorias, setCategorias] = useState([]);
@@ -19,6 +20,10 @@ export default function CreateTicket() {
 
     const [solicitanteTipo, setSolicitanteTipo] = useState("");
     const [usuarioEncontrado, setUsuarioEncontrado] = useState("");
+
+    // Ubicación del ticket: se registra la sucursal O la dirección (con comuna), nunca ambas
+    const [ubicacionInfo, setUbicacionInfo] = useState(null);
+    const [ubicacionModo, setUbicacionModo] = useState("sucursal");
 
     const [form, setForm] = useState({
         tituloTicket: "",
@@ -30,7 +35,10 @@ export default function CreateTicket() {
         correo: "",
         nombre: "",
         telefono: "",
-        tecnicoId: ""
+        tecnicoId: "",
+        sucursalId: "",
+        direccion: "",
+        comuna: ""
     });
 
     const [creandoTicket, setCreandoTicket] = useState(false)
@@ -59,6 +67,13 @@ export default function CreateTicket() {
         loadInitialData();
 
     }, [modo]);
+
+    // Solicitante: consulta su propio correo apenas ingresa para sugerir la ubicación
+    useEffect(() => {
+        if (modo === "usuario") {
+            cargarUbicacionPropia();
+        }
+    }, [modo, user?.userMail]);
 
 
     async function loadInitialData() {
@@ -186,12 +201,93 @@ export default function CreateTicket() {
 
             setSolicitanteTipo("");
             setUsuarioEncontrado("");
+            limpiarUbicacion();
 
             setForm(prev => ({
                 ...prev,
                 nombre: "",
                 telefono: ""
             }));
+        }
+    }
+
+    function limpiarUbicacion() {
+        setUbicacionInfo(null);
+        setUbicacionModo("sucursal");
+
+        setForm(prev => ({
+            ...prev,
+            sucursalId: "",
+            direccion: "",
+            comuna: ""
+        }));
+    }
+
+    function aplicarUbicacion(info) {
+
+        if (!info) {
+            limpiarUbicacion();
+            return;
+        }
+
+        const sucursales = info.sucursales || [];
+        const permiteDireccion = info.permiteDireccion !== false;
+
+        setUbicacionInfo({
+            ...info,
+            sucursales,
+            permiteDireccion
+        });
+
+        setUbicacionModo(
+            info.modoSugerido === "direccion" && permiteDireccion
+                ? "direccion"
+                : "sucursal"
+        );
+
+        setForm(prev => ({
+            ...prev,
+            sucursalId: sucursales.length === 1
+                ? String(sucursales[0].sucursalId)
+                : "",
+            direccion: permiteDireccion && info.direccion
+                ? info.direccion
+                : "",
+            comuna: permiteDireccion && info.comuna
+                ? String(info.comuna)
+                : ""
+        }));
+    }
+
+    async function cargarUbicacionPropia() {
+
+        const correoPropio = (
+            user?.userMail || user?.email || ""
+        ).trim();
+
+        if (!correoPropio) {
+            return;
+        }
+
+        try {
+
+            const response = await api.get(
+                "/ticket/solicitante",
+                {
+                    params: {
+                        correo: correoPropio
+                    }
+                }
+            );
+
+            aplicarUbicacion(response.data.ubicacion);
+
+        } catch (error) {
+
+            console.error(
+                "Error cargando la ubicación:",
+                error
+            );
         }
     }
 
@@ -215,6 +311,8 @@ export default function CreateTicket() {
             );
 
             const data = response.data;
+
+            aplicarUbicacion(data.ubicacion);
 
             setSolicitanteTipo(
                 data.tipo || ""
@@ -297,6 +395,31 @@ export default function CreateTicket() {
         try {
 
             const formData = new FormData();
+
+            if (ubicacionInfo) {
+
+                if (ubicacionModo === "sucursal") {
+
+                    if (form.sucursalId) {
+                        formData.append(
+                            "ubicacionTicket",
+                            form.sucursalId
+                        );
+                    }
+
+                } else {
+
+                    formData.append(
+                        "direccion",
+                        form.direccion.trim()
+                    );
+
+                    formData.append(
+                        "comuna",
+                        form.comuna
+                    );
+                }
+            }
 
             formData.append(
                 "tituloTicket",
@@ -705,6 +828,137 @@ export default function CreateTicket() {
 
                                     <div className="usuario-info">
                                         {usuarioEncontrado}
+                                    </div>
+
+                                )}
+
+                            </div>
+
+                        </>
+
+                    )}
+
+                    {ubicacionInfo && (
+
+                        <>
+
+                            <h3>
+                                Ubicación del ticket
+                            </h3>
+
+                            <div className="form-group">
+
+                                <div style={{ display: "flex", gap: "1.25rem", marginBottom: "0.5rem" }}>
+
+                                    <label style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                                        <input
+                                            type="radio"
+                                            name="ubicacionModo"
+                                            value="sucursal"
+                                            checked={ubicacionModo === "sucursal"}
+                                            onChange={() => setUbicacionModo("sucursal")}
+                                            style={{ width: "auto" }}
+                                        />
+                                        Sucursal
+                                    </label>
+
+                                    {ubicacionInfo.permiteDireccion && (
+                                        <label style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                                            <input
+                                                type="radio"
+                                                name="ubicacionModo"
+                                                value="direccion"
+                                                checked={ubicacionModo === "direccion"}
+                                                onChange={() => setUbicacionModo("direccion")}
+                                                style={{ width: "auto" }}
+                                            />
+                                            Dirección
+                                        </label>
+                                    )}
+
+                                </div>
+
+                                {ubicacionModo === "sucursal" ? (
+
+                                    <select
+                                        name="sucursalId"
+                                        value={form.sucursalId}
+                                        onChange={handleChange}
+                                        required
+                                    >
+
+                                        <option value="">
+                                            {ubicacionInfo.sucursales.length
+                                                ? "Seleccionar sucursal"
+                                                : "Sin sucursales disponibles"}
+                                        </option>
+
+                                        {ubicacionInfo.sucursales.map(sucursal => (
+
+                                            <option
+                                                key={sucursal.sucursalId}
+                                                value={sucursal.sucursalId}
+                                            >
+                                                {sucursal.sucursal}
+                                                {sucursal.direccion
+                                                    ? ` - ${sucursal.direccion}`
+                                                    : ""}
+                                            </option>
+
+                                        ))}
+
+                                    </select>
+
+                                ) : (
+
+                                    <div className="grid-2">
+
+                                        <input
+                                            type="text"
+                                            name="direccion"
+                                            placeholder="Dirección"
+                                            value={form.direccion}
+                                            onChange={handleChange}
+                                            maxLength="255"
+                                            autoComplete="off"
+                                            required
+                                        />
+
+                                        <select
+                                            name="comuna"
+                                            value={form.comuna}
+                                            onChange={handleChange}
+                                            required
+                                        >
+
+                                            <option value="">
+                                                Comuna
+                                            </option>
+
+                                            {COMUNAS_POR_REGION.map(region => (
+
+                                                <optgroup
+                                                    key={region.regionId}
+                                                    label={region.region}
+                                                >
+
+                                                    {region.comunas.map(comuna => (
+
+                                                        <option
+                                                            key={comuna.comunaId}
+                                                            value={comuna.comunaId}
+                                                        >
+                                                            {comuna.comuna}
+                                                        </option>
+
+                                                    ))}
+
+                                                </optgroup>
+
+                                            ))}
+
+                                        </select>
+
                                     </div>
 
                                 )}

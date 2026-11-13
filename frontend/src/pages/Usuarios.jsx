@@ -1,7 +1,7 @@
-
 import { useEffect, useState } from "react"
 import api from "../services/api"
 import "../styles/Usuarios.css"
+import { MODALIDADES, COMUNAS_POR_REGION } from "../data/ubicaciones"
 
 const FORMULARIO_VACIO = {
   rut: "",
@@ -12,7 +12,10 @@ const FORMULARIO_VACIO = {
   userTelMovil: "",
   userTelFijo: "",
   departamento: "",
-  rol: ""
+  rol: "",
+  modalidad: "",
+  direccion: "",
+  comuna: ""
 }
 
 function formatearRut(valor) {
@@ -55,7 +58,10 @@ function normalizarUsuario(usuario, rutBuscado = "") {
     departamento: usuario.departamentoId == null
       ? ""
       : String(usuario.departamentoId),
-    rol: usuario.rolId == null ? "" : String(usuario.rolId)
+    rol: usuario.rolId == null ? "" : String(usuario.rolId),
+    modalidad: usuario.modalidad == null ? "" : String(usuario.modalidad),
+    direccion: valorTexto(usuario.direccion),
+    comuna: usuario.comuna == null ? "" : String(usuario.comuna)
   }
 }
 
@@ -103,6 +109,7 @@ export default function Usuarios() {
       )
 
       setRoles(resRoles.data.Roles || [])
+
     } catch (err) {
       setError(
         obtenerMensajeError(
@@ -246,6 +253,18 @@ async function buscarUsuario(e) {
       rol: Number(form.rol)
     }
 
+    if (form.modalidad) {
+      payload.modalidad = Number(form.modalidad)
+    }
+
+    if (form.direccion.trim()) {
+      payload.direccion = form.direccion.trim()
+    }
+
+    if (form.comuna) {
+      payload.comuna = Number(form.comuna)
+    }
+
     if (form.userTelMovil.trim()) {
       payload.userTelMovil = Number(form.userTelMovil)
     }
@@ -310,7 +329,10 @@ async function buscarUsuario(e) {
       "userTelMovil",
       "userTelFijo",
       "departamento",
-      "rol"
+      "rol",
+      "modalidad",
+      "direccion",
+      "comuna"
     ]
 
     const payload = {}
@@ -334,6 +356,14 @@ async function buscarUsuario(e) {
 
       if (campo === "userTelMovil" || campo === "userTelFijo") {
         valor = valor.trim() ? Number(valor) : ""
+      }
+
+      if (campo === "modalidad" || campo === "comuna") {
+        valor = valor ? Number(valor) : null
+      }
+
+      if (campo === "direccion") {
+        valor = valor.trim() || null
       }
 
       payload[claveApi] = valor
@@ -685,6 +715,62 @@ async function buscarUsuario(e) {
                     <option key={rol.rolId} value={rol.rolId}>
                       {rol.rolGlosa}
                     </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="usuarios-field">
+                <label htmlFor="modalidad">Modalidad</label>
+                <select
+                  id="modalidad"
+                  value={form.modalidad}
+                  onChange={(e) => actualizarCampo("modalidad", e.target.value)}
+                  disabled={loadingCatalogos || guardando}
+                >
+                  <option value="">
+                    Seleccionar modalidad
+                  </option>
+
+                  {MODALIDADES.map((m) => (
+                    <option key={m.modalidadId} value={m.modalidadId}>
+                      {m.modalidad}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="usuarios-field">
+                <label htmlFor="direccion">Dirección</label>
+                <input
+                  id="direccion"
+                  value={form.direccion}
+                  onChange={(e) => actualizarCampo("direccion", e.target.value)}
+                  placeholder="Calle y número"
+                  maxLength={200}
+                  disabled={loadingCatalogos || guardando}
+                />
+              </div>
+
+              <div className="usuarios-field">
+                <label htmlFor="comuna">Comuna</label>
+                <select
+                  id="comuna"
+                  value={form.comuna}
+                  onChange={(e) => actualizarCampo("comuna", e.target.value)}
+                  disabled={loadingCatalogos || guardando}
+                >
+                  <option value="">
+                    Seleccionar comuna
+                  </option>
+
+                  {COMUNAS_POR_REGION.map((r) => (
+                    <optgroup key={r.regionId} label={r.region}>
+                      {r.comunas.map((c) => (
+                        <option key={c.comunaId} value={c.comunaId}>
+                          {c.comuna}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </div>

@@ -87,3 +87,17 @@ def modificar_derivacion(derivacion_id):
 @auth_required
 def finalizar_derivacion(derivacion_id):
     return finalizar_derivacion_controller(derivacion_id)
+
+@ticket_bp.route("/exportar", methods=['GET'])
+@auth_required
+def exportar_tickets_xlsx():
+    return exportar_tickets_xlsx_controller()
+
+@ticket_bp.route("/autocierre", methods=['POST'])
+def cerrar_ticket_resueltos():
+    return cerrar_ticket_resueltos_controller()
+
+@ticket_bp.route("/modificar/<int:ticket_id>", methods=['PUT'])
+@auth_required
+def modificar_ticket(ticket_id):
+    return modificar_ticket_controller(ticket_id)

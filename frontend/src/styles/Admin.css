@@ -971,3 +971,290 @@
     transition: none;
   }
 }
+
+.adm-sucursales-section {
+  margin-top: 20px;
+  width: 100%;
+}
+
+.adm-sucursales-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.adm-sucursales-header strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.adm-sucursales-header p {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: var(--adm-muted, #777);
+  line-height: 1.5;
+}
+
+.adm-sucursales-count {
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--adm-primary, #555);
+}
+
+.adm-sucursales-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 230px;
+  overflow-y: auto;
+  padding: 2px;
+}
+
+.adm-sucursal-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--adm-border, #e5e5e5);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.adm-sucursal-option:hover {
+  border-color: var(--adm-primary, #888);
+}
+
+.adm-sucursal-option.seleccionada {
+  border-color: var(--adm-primary, #888);
+  background: var(--adm-hover, #f7f7f7);
+}
+
+.adm-sucursal-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.adm-sucursal-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #aaa;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.adm-sucursal-option.seleccionada .adm-sucursal-check {
+  border-color: var(--adm-primary, #555);
+  background: var(--adm-primary, #555);
+}
+
+.adm-sucursal-option.seleccionada .adm-sucursal-check::after {
+  content: "";
+  width: 5px;
+  height: 9px;
+  border: solid white;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin-top: -2px;
+}
+
+.adm-sucursal-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.adm-sucursal-info strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-sucursal-info small {
+  font-size: 12px;
+  color: var(--adm-muted, #777);
+}
+
+.adm-sucursal-id {
+  font-size: 11px;
+  color: var(--adm-muted, #888);
+  white-space: nowrap;
+}
+
+.adm-sucursal-option input:focus-visible + .adm-sucursal-check {
+  outline: 2px solid var(--adm-primary, #555);
+  outline-offset: 3px;
+}
+
+/* Sucursales asociadas */
+
+.adm-sucursales-section {
+  margin-top: 20px;
+  width: 100%;
+}
+
+.adm-sucursales-header {
+  margin-bottom: 14px;
+}
+
+.adm-sucursales-header strong,
+.adm-sucursales-subheader strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.adm-sucursales-header p {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: var(--adm-muted, #777);
+}
+
+.adm-sucursal-agregar {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.adm-sucursal-agregar > *:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.adm-btn-agregar-sucursal {
+  height: 40px;
+  padding: 0 15px;
+  border: none;
+  border-radius: 7px;
+  background: var(--adm-primary, #555);
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.adm-btn-agregar-sucursal:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.adm-btn-agregar-sucursal:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.adm-btn-agregar-sucursal span {
+  margin-right: 5px;
+  font-size: 17px;
+}
+
+.adm-sucursales-vinculadas {
+  margin-top: 20px;
+}
+
+.adm-sucursales-subheader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.adm-sucursales-count {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 20px;
+  background: var(--adm-hover, #f0f0f0);
+}
+
+.adm-sucursales-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.adm-sucursal-vinculada {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--adm-border, #e5e5e5);
+  border-radius: 8px;
+}
+
+.adm-sucursal-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.adm-sucursal-info strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.adm-sucursal-info small {
+  font-size: 12px;
+  color: var(--adm-muted, #777);
+}
+
+.adm-btn-quitar-sucursal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #dc5555;
+  cursor: pointer;
+  font-size: 22px;
+}
+
+.adm-btn-quitar-sucursal:hover:not(:disabled) {
+  background: #fce8e8;
+}
+
+.adm-btn-quitar-sucursal:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.adm-sucursales-empty {
+  padding: 18px;
+  text-align: center;
+  border: 1px dashed var(--adm-border, #ddd);
+  border-radius: 8px;
+}
+
+.adm-sucursales-empty p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--adm-muted, #777);
+}
+
+@media (max-width: 480px) {
+  .adm-sucursal-agregar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .adm-btn-agregar-sucursal {
+    width: 100%;
+  }
+}

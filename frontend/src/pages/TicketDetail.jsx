@@ -16,12 +16,14 @@ import {
   UserRound,
   Building2,
   LoaderCircle,
+  Star,
 } from "lucide-react"
-import { useParams } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 
 import api from "../services/api"
 import socket from "../services/socket"
 import useAuth from "../hooks/useAuth"
+import { COMUNAS_POR_REGION } from "../data/ubicaciones"
 import "../styles/TicketDetail.css"
 
 const ICONS = {
@@ -141,11 +143,43 @@ const TITULOS = {
   8: "Cerrar",
 }
 
+const LIMITE_MENSAJE_ENCUESTA = 300
+
+const ETIQUETAS_CALIFICACION = {
+  1: "Muy insatisfecho",
+  2: "Insatisfecho",
+  3: "Regular",
+  4: "Satisfecho",
+  5: "Muy satisfecho",
+}
+
+const PRIORIDADES = [
+  { id: 1, nombre: "Baja" },
+  { id: 2, nombre: "Media" },
+  { id: 3, nombre: "Alta" },
+  { id: 4, nombre: "Crítica" },
+]
+
+const MAX_TITULO = 50
+
+const FORM_MOD_VACIO = {
+  tituloTicket: "",
+  tipoTicket: "",
+  prioridadTicket: "",
+  categoriaId: "",
+  subcategoriaTicket: "",
+  sucursalId: "",
+  direccion: "",
+  comuna: ""
+}
+
 const FORM_VACIO = {
   empresaId: "",
   nroTicket: "",
   resolucion: "",
-  archivo: null
+  archivo: null,
+  calificacion: 0,
+  mensajeEncuesta: ""
 }
 
 function Modal({ title, subtitle, onClose, busy, wide, top, footer, children }) {
@@ -218,6 +252,49 @@ const EmpresaSelect = ({ value, onChange, empresas }) => (
     ))}
   </select>
 )
+
+
+/* Calificación de 1 a 5 estrellas para la encuesta de satisfacción */
+function Calificacion({ value, onChange, disabled }) {
+
+  const [hover, setHover] = useState(0)
+  const activo = hover || value
+
+  return (
+    <div className="encuesta-calificacion">
+
+      <div
+        className="encuesta-estrellas"
+        role="radiogroup"
+        aria-label="Calificación de 1 a 5"
+        onMouseLeave={() => setHover(0)}
+      >
+        {[1, 2, 3, 4, 5].map(n => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={value === n}
+            aria-label={`${n} de 5`}
+            className={`encuesta-estrella${n <= activo ? " activa" : ""}`}
+            disabled={disabled}
+            onMouseEnter={() => setHover(n)}
+            onClick={() => onChange(n)}
+          >
+            <Star size={30} strokeWidth={1.8} />
+          </button>
+        ))}
+      </div>
+
+      <span className="encuesta-etiqueta">
+        {activo
+          ? `${activo} de 5 · ${ETIQUETAS_CALIFICACION[activo]}`
+          : "Selecciona una calificación"}
+      </span>
+
+    </div>
+  )
+}
 
 
 function MessageArchivo({ archivo }) {
@@ -352,6 +429,7 @@ const IconButton = ({ label, variant = "", icon, ...props }) => (
 export default function TicketDetail() {
 
   const { id } = useParams()
+  const navigate = useNavigate()
   const { user } = useAuth()
 
   const [data, setData] = useState(null)
@@ -374,6 +452,15 @@ export default function TicketDetail() {
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
 
+  /* Modificación del ticket */
+  const [modForm, setModForm] = useState(FORM_MOD_VACIO)
+  const [modTipos, setModTipos] = useState([])
+  const [modCategorias, setModCategorias] = useState([])
+  const [modSubcategorias, setModSubcategorias] = useState([])
+  const [modUbicacion, setModUbicacion] = useState(null)       // sugerencia/límites de ubicación
+  const [modUbicacionModo, setModUbicacionModo] = useState("sucursal")
+  const [modCargando, setModCargando] = useState(false)
+
   const [historial, setHistorial] = useState([])
   const [modalHistorial, setModalHistorial] = useState(false)
   const [cargandoHistorial, setCargandoHistorial] = useState(false)
@@ -392,6 +479,8 @@ export default function TicketDetail() {
     estadoActual === "cerrado"
   const puedeGestionar = tienePermiso(user, "GESTIONAR_TICKET", "GESTIONAR_TICKET_ADMIN")
   const esUsuario = tienePermiso(user, "CREAR_TICKETS");
+  const puedeModificar = tienePermiso(user, "MODIFICAR_TICKET")
+  const puedeElegirAdmin = tienePermiso(user, "CREAR_TICKETS_ADMIN")
   const derivaciones = (data?.derivaciones || []).filter(d => d.activo !== false)
 
   const patchForm = patch => setForm(f => ({ ...f, ...patch }))
@@ -419,11 +508,23 @@ export default function TicketDetail() {
   }
 
 
+  /* Si el detalle no responde 2xx (no existe, sin permisos, error), vuelve al listado */
   async function loadTicket() {
 
-    const res = await api.get(`/ticket/detalle/${id}`)
+    try {
 
-    setData(res.data)
+      const res = await api.get(`/ticket/detalle/${id}`)
+
+      setData(res.data)
+
+      return true
+
+    } catch (e) {
+
+      navigate("/tickets", { replace: true })
+
+      return false
+    }
   }
 
 
@@ -526,6 +627,10 @@ export default function TicketDetail() {
       return setError("Debes ingresar la resolución.")
     }
 
+    if (n === 8 && !(form.calificacion >= 1 && form.calificacion <= 5)) {
+      return setError("Debes calificar la atención de 1 a 5 para cerrar el ticket.")
+    }
+
     const fd = new FormData()
 
     fd.append("nuevoEstado", estado)
@@ -540,8 +645,184 @@ export default function TicketDetail() {
       if (form.archivo) fd.append("Files", form.archivo)
     }
 
+    if (n === 8) {
+      fd.append("calificacion", form.calificacion)
+      if (form.mensajeEncuesta.trim()) {
+        fd.append("mensaje", form.mensajeEncuesta.trim())
+      }
+    }
+
     const ok = await run(async () => {
       await api.post(`/ticket/gestionar/${id}`, fd)
+      await loadTicket()
+    })
+
+    if (ok) close()
+  }
+
+
+  /* -------------------------------------------------
+     MODIFICACIÓN DEL TICKET
+  ------------------------------------------------- */
+
+  const patchMod = patch => setModForm(f => ({ ...f, ...patch }))
+
+  async function cargarSubcategoriasMod(categoriaId) {
+
+    if (!categoriaId) {
+      setModSubcategorias([])
+      return
+    }
+
+    const res = await api.get(`/categoria/subcategoria/${categoriaId}`)
+
+    setModSubcategorias(res.data.Subcategorias || [])
+  }
+
+
+  async function abrirModificacion() {
+
+    const ed = data?.Edicion
+
+    setError("")
+
+    if (!ed) {
+      setError("No fue posible cargar los datos para modificar el ticket.")
+      return
+    }
+
+    setModForm({
+      tituloTicket: ticket.tituloTicket || "",
+      tipoTicket: String(ed.tipoTicket ?? ""),
+      prioridadTicket: String(ed.prioridadTicket ?? ""),
+      categoriaId: String(ed.categoriaId ?? ""),
+      subcategoriaTicket: String(ed.subcategoriaTicket ?? ""),
+      sucursalId: String(ed.ubicacionTicket ?? ""),
+      direccion: ed.direccion || "",
+      comuna: String(ed.comuna ?? "")
+    })
+
+    setModUbicacion(null)
+    setModUbicacionModo(ed.ubicacionTicket ? "sucursal" : ed.direccion ? "direccion" : "sucursal")
+    setModCargando(true)
+    setModal("modificar")
+
+    try {
+
+      const [tiposRes, categoriasRes, subRes, solRes] = await Promise.all([
+        api.get("/ticket/tipoticket"),
+        api.get("/categoria"),
+        ed.categoriaId
+          ? api.get(`/categoria/subcategoria/${ed.categoriaId}`)
+          : Promise.resolve(null),
+        ed.solicitanteCorreo
+          ? api.get("/ticket/solicitante", { params: { correo: ed.solicitanteCorreo } })
+          : Promise.resolve(null)
+      ])
+
+      setModTipos(tiposRes.data.TipoTicket || [])
+      setModCategorias(categoriasRes.data.Categorias || [])
+      setModSubcategorias(subRes?.data?.Subcategorias || [])
+
+      const info = solRes?.data?.ubicacion || null
+
+      if (info) {
+
+        const permiteDireccion = info.permiteDireccion !== false
+
+        setModUbicacion({
+          ...info,
+          sucursales: info.sucursales || [],
+          permiteDireccion
+        })
+
+        if (!permiteDireccion) setModUbicacionModo("sucursal")
+        else if (!ed.ubicacionTicket && !ed.direccion) {
+          setModUbicacionModo(info.modoSugerido === "direccion" ? "direccion" : "sucursal")
+        }
+      }
+
+    } catch (e) {
+
+      setError(errMsg(e))
+
+    } finally {
+
+      setModCargando(false)
+    }
+  }
+
+
+  async function cambiarCategoriaMod(categoriaId) {
+
+    patchMod({ categoriaId, subcategoriaTicket: "" })
+
+    try {
+      await cargarSubcategoriasMod(categoriaId)
+    } catch (e) {
+      setModSubcategorias([])
+      setError(errMsg(e))
+    }
+  }
+
+
+  async function confirmarModificacion() {
+
+    const ed = data?.Edicion
+
+    if (!modForm.tituloTicket.trim()) return setError("Debes ingresar el título.")
+    if (!modForm.tipoTicket) return setError("Debes seleccionar el tipo de ticket.")
+    if (!modForm.prioridadTicket) return setError("Debes seleccionar la prioridad.")
+    if (!modForm.subcategoriaTicket) return setError("Debes seleccionar la subcategoría.")
+
+    const payload = {}
+
+    if (modForm.tituloTicket.trim() !== (ticket.tituloTicket || "").trim()) {
+      payload.tituloTicket = modForm.tituloTicket.trim()
+    }
+
+    for (const campo of ["tipoTicket", "prioridadTicket", "subcategoriaTicket"]) {
+      if (modForm[campo] !== String(ed[campo] ?? "")) {
+        payload[campo] = Number(modForm[campo])
+      }
+    }
+
+    /* Ubicación: se envía solo la opción elegida (sucursal O dirección con comuna) */
+    const original = {
+      s: String(ed.ubicacionTicket ?? ""),
+      d: (ed.direccion || "").trim(),
+      c: String(ed.comuna ?? "")
+    }
+
+    const nueva = modUbicacionModo === "sucursal"
+      ? { s: modForm.sucursalId, d: "", c: "" }
+      : { s: "", d: modForm.direccion.trim(), c: modForm.comuna }
+
+    if (nueva.s !== original.s || nueva.d !== original.d || nueva.c !== original.c) {
+
+      if (modUbicacionModo === "sucursal") {
+
+        if (!nueva.s) return setError("Debes seleccionar la sucursal.")
+
+        payload.ubicacionTicket = Number(nueva.s)
+        payload.direccion = null
+        payload.comuna = null
+
+      } else {
+
+        if (!nueva.d) return setError("Debes ingresar la dirección.")
+        if (!nueva.c) return setError("Debes seleccionar la comuna de la dirección.")
+
+        payload.ubicacionTicket = null
+        payload.direccion = nueva.d
+        payload.comuna = Number(nueva.c)
+      }
+    }
+
+    if (!Object.keys(payload).length) return setError("No hay cambios pendientes.")
+
+    const ok = await run(async () => {
+      await api.put(`/ticket/modificar/${id}`, payload)
       await loadTicket()
     })
 
@@ -716,7 +997,10 @@ export default function TicketDetail() {
 
     async function init() {
 
-      await loadTicket()
+      const ok = await loadTicket()
+
+      if (!ok) return
+
       await loadMessages()
 
       if (!socket.connected) socket.connect()
@@ -772,6 +1056,7 @@ export default function TicketDetail() {
         ? <UsuarioHover nombre={ticket.usuarioAsignado} datos={data.Asignado} />
         : <span className="sin-asignacion">Sin asignación</span>
     ],
+    ["Ubicación", ticket.ubicacion || "Sin ubicación"],
   ]
 
 
@@ -825,7 +1110,11 @@ export default function TicketDetail() {
 
         <div className="ticket-actions">
 
-          <button disabled={busy}>Modificar</button>
+          {puedeModificar && (
+            <button onClick={abrirModificacion} disabled={busy || chatBloqueado}>
+              Modificar
+            </button>
+          )}
 
           <button onClick={abrirHistorial} disabled={busy}><History size={16} /> Historial</button>
 
@@ -962,6 +1251,11 @@ export default function TicketDetail() {
 
         <Modal
           title={`${TITULOS[Number(estado)]} ticket`}
+          subtitle={
+            Number(estado) === 8
+              ? "Antes de cerrar, cuéntanos qué tan conforme quedaste con la atención."
+              : undefined
+          }
           onClose={tryClose}
           busy={busy}
           footer={
@@ -969,7 +1263,7 @@ export default function TicketDetail() {
               onCancel={tryClose}
               onOk={confirmarGestion}
               busy={busy}
-              okText="Confirmar"
+              okText={Number(estado) === 8 ? "Enviar y cerrar" : "Confirmar"}
               busyText="Procesando..."
             />
           }
@@ -1024,6 +1318,237 @@ export default function TicketDetail() {
               </Field>
             </>
           )}
+
+          {Number(estado) === 8 && (
+            <>
+              <Field label="¿Qué tan conforme quedaste?">
+                <Calificacion
+                  value={form.calificacion}
+                  onChange={calificacion => patchForm({ calificacion })}
+                  disabled={busy}
+                />
+              </Field>
+
+              <Field label="Comentario (opcional)">
+                <textarea
+                  rows="4"
+                  maxLength={LIMITE_MENSAJE_ENCUESTA}
+                  value={form.mensajeEncuesta}
+                  onChange={e => patchForm({ mensajeEncuesta: e.target.value })}
+                  placeholder="Cuéntanos cómo fue tu experiencia..."
+                />
+                <span className="ticket-file-selected">
+                  {form.mensajeEncuesta.length}/{LIMITE_MENSAJE_ENCUESTA}
+                </span>
+              </Field>
+            </>
+          )}
+
+          <Err msg={error} />
+
+        </Modal>
+
+      )}
+
+      {modal === "modificar" && (
+
+        <Modal
+          wide
+          title="Modificar ticket"
+          subtitle={`${ticket.NroTicket} · ${ticket.tituloTicket}`}
+          onClose={tryClose}
+          busy={busy}
+          footer={
+            <Footer
+              onCancel={tryClose}
+              onOk={confirmarModificacion}
+              busy={busy || modCargando}
+              okText="Guardar cambios"
+              busyText={modCargando ? "Cargando..." : "Guardando..."}
+            />
+          }
+        >
+
+          <Field label="Título">
+            <input
+              type="text"
+              value={modForm.tituloTicket}
+              maxLength={MAX_TITULO}
+              onChange={e => patchMod({ tituloTicket: e.target.value })}
+              placeholder="Título del ticket"
+            />
+          </Field>
+
+          <div className="ticket-form-grid">
+
+            <Field label="Tipo de ticket">
+              <select
+                value={modForm.tipoTicket}
+                onChange={e => patchMod({ tipoTicket: e.target.value })}
+              >
+                <option value="">Seleccionar tipo</option>
+
+                {modTipos
+                  .filter(t =>
+                    String(t.tipoTicketId) === modForm.tipoTicket ||
+                    (t.activo === true && (puedeElegirAdmin || t.adminflg !== true))
+                  )
+                  .map(t => (
+                    <option key={t.tipoTicketId} value={t.tipoTicketId}>
+                      {t.tipoTicket}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+
+            <Field label="Prioridad">
+              <select
+                value={modForm.prioridadTicket}
+                onChange={e => patchMod({ prioridadTicket: e.target.value })}
+              >
+                <option value="">Seleccionar prioridad</option>
+
+                {PRIORIDADES.map(p => (
+                  <option key={p.id} value={p.id}>{p.nombre}</option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Categoría">
+              <select
+                value={modForm.categoriaId}
+                onChange={e => cambiarCategoriaMod(e.target.value)}
+              >
+                <option value="">Seleccionar categoría</option>
+
+                {modCategorias
+                  .filter(c =>
+                    String(c.categoriaId) === modForm.categoriaId ||
+                    (c.activo === true && (puedeElegirAdmin || c.adminflg !== true))
+                  )
+                  .map(c => (
+                    <option key={c.categoriaId} value={c.categoriaId}>
+                      {c.categoria}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+
+            <Field label="Subcategoría">
+              <select
+                value={modForm.subcategoriaTicket}
+                onChange={e => patchMod({ subcategoriaTicket: e.target.value })}
+              >
+                <option value="">Seleccionar subcategoría</option>
+
+                {modSubcategorias
+                  .filter(s =>
+                    String(s.subCatId) === modForm.subcategoriaTicket ||
+                    (s.activo === true && (puedeElegirAdmin || s.adminflg !== true))
+                  )
+                  .map(s => (
+                    <option key={s.subCatId} value={s.subCatId}>
+                      {s.subCat}
+                    </option>
+                  ))}
+              </select>
+            </Field>
+
+          </div>
+
+          <Field label="Ubicación del ticket">
+
+            <div className="ticket-ubicacion-modos">
+
+              <label>
+                <input
+                  type="radio"
+                  name="modUbicacionModo"
+                  checked={modUbicacionModo === "sucursal"}
+                  onChange={() => setModUbicacionModo("sucursal")}
+                />
+                Sucursal
+              </label>
+
+              {(modUbicacion?.permiteDireccion ?? true) && (
+                <label>
+                  <input
+                    type="radio"
+                    name="modUbicacionModo"
+                    checked={modUbicacionModo === "direccion"}
+                    onChange={() => setModUbicacionModo("direccion")}
+                  />
+                  Dirección
+                </label>
+              )}
+
+            </div>
+
+            {modUbicacionModo === "sucursal" ? (
+
+              <select
+                value={modForm.sucursalId}
+                onChange={e => patchMod({ sucursalId: e.target.value })}
+              >
+                <option value="">
+                  {modCargando
+                    ? "Cargando..."
+                    : modUbicacion?.sucursales?.length
+                      ? "Seleccionar sucursal"
+                      : "Sin sucursales disponibles"}
+                </option>
+
+                {(modUbicacion?.sucursales || []).map(s => (
+                  <option key={s.sucursalId} value={s.sucursalId}>
+                    {s.sucursal}{s.direccion ? ` - ${s.direccion}` : ""}
+                  </option>
+                ))}
+
+                {/* Sucursal actual del ticket si ya no está entre las disponibles */}
+                {data?.Edicion?.ubicacionTicket &&
+                  !(modUbicacion?.sucursales || []).some(
+                    s => s.sucursalId === data.Edicion.ubicacionTicket
+                  ) && (
+                    <option value={data.Edicion.ubicacionTicket}>
+                      {data.Edicion.sucursalNombre} (actual)
+                    </option>
+                  )}
+              </select>
+
+            ) : (
+
+              <div className="ticket-form-grid">
+
+                <input
+                  type="text"
+                  value={modForm.direccion}
+                  maxLength={255}
+                  onChange={e => patchMod({ direccion: e.target.value })}
+                  placeholder="Dirección"
+                />
+
+                <select
+                  value={modForm.comuna}
+                  onChange={e => patchMod({ comuna: e.target.value })}
+                >
+                  <option value="">Comuna</option>
+
+                  {COMUNAS_POR_REGION.map(r => (
+                    <optgroup key={r.regionId} label={r.region}>
+                      {r.comunas.map(c => (
+                        <option key={c.comunaId} value={c.comunaId}>
+                          {c.comuna}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+
+              </div>
+
+            )}
+
+          </Field>
 
           <Err msg={error} />
 
@@ -1299,18 +1824,6 @@ export default function TicketDetail() {
                         <div className="historial-derivacion">
                           {item.nomEmpresa && <span><Building2 size={14} /> {item.nomEmpresa}</span>}
                           {item.nroTicket && <span>Ticket externo: {item.nroTicket}</span>}
-                        </div>
-                      )}
-                      {(item.valorAnterior != null || item.valorNuevo != null) && (
-                        <div className="historial-valores">
-                          <div>
-                            <span>Valor anterior</span>
-                            <p>{item.valorAnterior ?? "—"}</p>
-                          </div>
-                          <div>
-                            <span>Valor nuevo</span>
-                            <p>{item.valorNuevo ?? "—"}</p>
-                          </div>
                         </div>
                       )}
                     </div>

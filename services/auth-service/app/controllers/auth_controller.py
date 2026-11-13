@@ -83,3 +83,27 @@ def modificar_usuario_controller(user_id):
 def obtener_roles_controller():
     r, s = obtener_roles_service()
     return jsonify(r), s
+
+def exportar_usuarios_controller():
+    user_data = request.user
+    user_id = user_data.get('userId')
+    permisos = user_data.get('permisos', [])
+    r, s = exportar_usuarios_service(permisos, actor_id=user_id)
+
+    return r, s
+
+def exportar_logs_controller():
+    user_data = request.user
+    user_id = user_data.get('userId')
+    permisos = user_data.get('permisos', [])
+    r, s = exportar_logs_service(filtros=request.args.to_dict(), permisos=permisos, actor_id=user_id)
+
+    return r, s
+
+def exportar_logins_controller():
+    user_data = request.user
+    user_id = user_data.get('userId')
+    permisos = user_data.get('permisos', [])
+    r, s = exportar_logins_service(filtros=request.args.to_dict(), permisos=permisos, actor_id=user_id)
+
+    return r, s

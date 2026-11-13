@@ -17,7 +17,6 @@ export default function Topbar({ email }) {
       </div>
 
       <div className="user-box">
-        <Bell size={20} />
 
         <div className="user-info">
           <User size={20} />

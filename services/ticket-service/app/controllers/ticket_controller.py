@@ -1,5 +1,7 @@
 from flask import request, jsonify
 from app.services.ticket_service import *
+import os
+import hmac
 
 def obtener_tickets():
     data = request.user
@@ -118,4 +120,31 @@ def obtener_historial_controller(ticket_id):
     user_id = user_data.get('userId')
     permisos = user_data.get('permisos', [])
     r, s = obtener_historial_ticket_service(ticket_id, user_id, permisos)
+    return jsonify(r), s
+
+def exportar_tickets_xlsx_controller():
+    user_data = request.user
+    user_id = user_data.get('userId')
+    permisos = user_data.get('permisos', [])
+    r, s = exportar_tickets_xlsx_service(user_id, permisos, filtros=request.args.to_dict())
+
+    return r, s
+
+def cerrar_ticket_resueltos_controller():
+    esperada = os.environ.get('CRON_KEY', '')
+    recibida = request.headers.get('X-Cron-Key', '')
+    if not esperada or not hmac.compare_digest(recibida.encode(), esperada.encode()):
+        return {'Mensaje': 'No autorizado'}, 401
+    simular = request.args.get('simular')
+    r, s = cerrar_tickets_resueltos_service(simular=simular)
+
+    return jsonify(r), s
+
+def modificar_ticket_controller(ticket_id):
+    user_data = request.user
+    user_id = user_data.get('userId')
+    permisos = user_data.get('permisos', [])
+    data = request.json
+    r, s = modificar_ticket_service(ticket_id, data, user_id, permisos)
+
     return jsonify(r), s

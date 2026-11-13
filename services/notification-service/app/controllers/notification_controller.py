@@ -23,3 +23,9 @@ def creacion_ticket_controller():
     r, s = mail_creacion_ticket_service(data)
 
     return jsonify(r), s
+
+def mail_cambio_estado_ticket_controller():
+    data = request.json
+    r, s = mail_cambio_estado_ticket_service(data)
+
+    return jsonify(r), s

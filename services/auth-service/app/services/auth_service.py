@@ -4,6 +4,14 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import datetime, timedelta
+from io import BytesIO
+from flask import Response
+from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+from openpyxl.styles import Font, PatternFill
+from openpyxl.utils import get_column_letter
 
 import bcrypt
 import pyodbc
@@ -33,12 +41,33 @@ T_USUARIO = "[MesaDeAyuda].[dbo].[usuario]"
 T_TOKEN = "[MesaDeAyuda].[dbo].[TokenChangePass]"
 T_ROL_PERMISO = "[MesaDeAyuda].[dbo].[rolPermiso]"
 T_PERMISOS = "[MesaDeAyuda].[dbo].[permisos]"
+T_DEPARTAMENTO = "[MesaDeAyuda].[dbo].[departamento]"
+T_ROL = "[MesaDeAyuda].[dbo].[rol]"
+T_MODALIDAD = "[MesaDeAyuda].[dbo].[modalidad]"
+T_COMUNAS = "[MesaDeAyuda].[dbo].[comunas]"
+T_LOG = "[MesaDeAyuda].[dbo].[logSistema]"
+T_INTENTO_LOGIN = "[MesaDeAyuda].[dbo].[intentoLogin]"
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_PASSWORD_ATTEMPTS = 20
 BCRYPT_MAX_BYTES = 72
 
-LOGIN_BLOCKED_STATUS = 401 # Cambiar a 423 dsp de corregir en Front
+LOGIN_BLOCKED_STATUS = 401
+
+PERMISO_REPORTE_USUARIOS = "GESTIONAR_USUARIOS"
+PERMISO_REPORTE_AUDITORIA = "VER_AUDITORIA"
+
+MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+LIMITE_REPORTE = 100_000
+MAX_DIAS_REPORTE = 31
+EXCEL_MAX_CHARS = 32_000
+
+MOTIVOS_FALLO = {
+    'CLAVE_INCORRECTA': 'Clave incorrecta',
+    'USUARIO_INEXISTENTE': 'Usuario inexistente',
+    'USUARIO_INACTIVO': 'Usuario inactivo',
+    'CUENTA_BLOQUEADA': 'Cuenta bloqueada',
+}
 
 _DUMMY_HASH = bcrypt.hashpw(b"dummy-password", bcrypt.gensalt()).decode()
 
@@ -170,7 +199,6 @@ def _validate_registro(data: dict) -> list[str]:
 
 
 def register_user(data, actor_id=None):
-    """actor_id: userId (del JWT) de quien crea el usuario; solo se usa para auditoría."""
     data = data or {}
     errors = _validate_registro(data)
     if errors:
@@ -200,10 +228,10 @@ def register_user(data, actor_id=None):
                 f"""
                 INSERT INTO {T_USUARIO}
                     ([userNom], [userRut], [userApPat], [userApMat], [userMail],
-                     [userTelMovil], [userTelFijo], [departamentoId],
+                     [userTelMovil], [userTelFijo], [modalidad], [direccion], [comuna], [departamentoId],
                      [password], [rolId], [changePassFlg], [ActiveFlg])
                 OUTPUT INSERTED.userId
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
                 """,
                 (
                     nombre,
@@ -213,6 +241,9 @@ def register_user(data, actor_id=None):
                     correo,
                     data.get("userTelMovil"),
                     data.get("userTelFijo"),
+                    data.get("modalidad"),
+                    data.get("direccion"),
+                    data.get("comuna"),
                     data["departamento"],
                     hashed_pw,
                     data["rol"],
@@ -354,11 +385,16 @@ def perfil_user(user_id):
         with db_cursor() as cursor:
             cursor.execute(
                 f"""
-                SELECT userId, userRut, userNom, userApPat, userApMat, userMail,
-                       userTelMovil, userTelFijo, departamentoId, rolId, ActiveFlg,
-                       fechaCreacion, fechaTerminoVig, changePassFlg
-                FROM {T_USUARIO}
-                WHERE userId = ?
+                SELECT u.userId, u.userRut, u.userNom, u.userApPat, u.userApMat, u.userMail,
+                       u.userTelMovil, u.userTelFijo, u.departamentoId, u.rolId, u.ActiveFlg,
+                       u.fechaCreacion, u.fechaTerminoVig, u.changePassFlg,
+                       u.modalidad, m.modalidad AS modalidadNombre,
+                       u.direccion,
+                       u.comuna, c.comuna AS comunaNombre
+                FROM {T_USUARIO} u
+                LEFT JOIN {T_MODALIDAD} m ON m.modalidadId = u.modalidad
+                LEFT JOIN {T_COMUNAS} c ON c.comunaId = u.comuna
+                WHERE u.userId = ?
                 """,
                 (user_id,),
             )
@@ -570,7 +606,10 @@ def modificar_usuario_service(user_id, data, permisos, actor_id=None):
         'telFijo': 'userTelFijo',
         'departamento': 'departamentoId',
         'rol': 'rolId',
-        'activo': 'activeFlg'
+        'activo': 'activeFlg',
+        'modalidad': 'modalidad',
+        'direccion': 'direccion',
+        'comuna': 'comuna'
     }
 
     campos = {
@@ -688,3 +727,313 @@ def obtener_roles_service():
         return {
             'Mensaje': 'Error obteniendo los datos'
         }, 500
+
+
+def _nombre_completo_sql(alias):
+    return (
+        f"NULLIF(LTRIM(RTRIM(CONCAT(COALESCE({alias}.userNom, ''), ' ', "
+        f"COALESCE({alias}.userApPat, ''), ' ', COALESCE({alias}.userApMat, '')))), '')"
+    )
+
+
+def _sin_permiso(permiso, accion, entidad, permisos, actor_id):
+    """Devuelve None si tiene el permiso; si no, la respuesta de error (y deja log)."""
+    if permiso in (permisos or []):
+        return None
+    registrar_log_aparte(
+        "REPORTE", accion, usuario_id=actor_id, entidad=entidad,
+        resultado="DENEGADO", mensaje_error=f"Sin permiso {permiso}",
+    )
+    return {'Mensaje': 'Usuario sin privilegios'}, 403
+
+
+def _parse_fecha_reporte(valor, nombre):
+    if valor is None or not str(valor).strip():
+        return None, f'{nombre} es obligatoria'
+    try:
+        return datetime.strptime(str(valor).strip()[:10], '%Y-%m-%d'), None
+    except ValueError:
+        return None, f'{nombre} no es válida (use AAAA-MM-DD)'
+
+
+def _rango_reporte(filtros):
+    """Devuelve (desde, hasta_exclusivo, error). Rango obligatorio y de máximo 31 días."""
+    filtros = filtros or {}
+
+    desde, error = _parse_fecha_reporte(filtros.get('fechaDesde'), 'La fecha desde')
+    if error:
+        return None, None, error
+    hasta, error = _parse_fecha_reporte(filtros.get('fechaHasta'), 'La fecha hasta')
+    if error:
+        return None, None, error
+
+    if desde > hasta:
+        return None, None, 'La fecha desde no puede ser posterior a la fecha hasta'
+    if (hasta - desde).days + 1 > MAX_DIAS_REPORTE:
+        return None, None, f'El rango no puede superar {MAX_DIAS_REPORTE} días (1 mes)'
+
+    # "hasta" inclusivo: se consulta hasta el inicio del día siguiente
+    return desde, hasta + timedelta(days=1), None
+
+
+def _iterar(cursor, tamano=2000):
+    """Lee el resultado por bloques para no cargar todo en memoria."""
+    while True:
+        bloque = cursor.fetchmany(tamano)
+        if not bloque:
+            return
+        yield from bloque
+
+
+def _celda_xlsx(ws, valor):
+    if isinstance(valor, bool):
+        valor = 'Sí' if valor else 'No'
+
+    celda = WriteOnlyCell(ws, value=None)
+    if isinstance(valor, str):
+        # Quita caracteres de control (ej. en userAgent) que romperían el archivo
+        valor = ILLEGAL_CHARACTERS_RE.sub('', valor)[:EXCEL_MAX_CHARS]
+        celda.value = valor
+        # Siempre texto: un valor como "=HYPERLINK(...)" no se ejecuta como fórmula
+        celda.data_type = 's'
+    else:
+        celda.value = valor
+        if isinstance(valor, datetime):
+            celda.number_format = 'dd-mm-yyyy hh:mm:ss'
+    return celda
+
+
+def _generar_xlsx(hoja, columnas, filas):
+    """
+    columnas: lista de (encabezado, ancho). filas: iterable de listas.
+    Devuelve (bytes, total_filas). Lanza ServiceError 413 si supera LIMITE_REPORTE.
+    """
+    wb = Workbook(write_only=True)
+    ws = wb.create_sheet(hoja)
+
+    # En modo write_only, columnas y panel congelado se definen antes de escribir filas
+    for i, (_, ancho) in enumerate(columnas, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = ancho
+    ws.freeze_panes = 'A2'
+
+    relleno = PatternFill('solid', start_color='1E4E79')
+    encabezado = []
+    for titulo, _ in columnas:
+        celda = WriteOnlyCell(ws, value=titulo)
+        celda.font = Font(bold=True, color='FFFFFF')
+        celda.fill = relleno
+        encabezado.append(celda)
+    ws.append(encabezado)
+
+    total = 0
+    for fila in filas:
+        total += 1
+        if total > LIMITE_REPORTE:
+            raise ServiceError({
+                'Mensaje': f'El reporte supera los {LIMITE_REPORTE} registros. '
+                           'Acote el rango de fechas.'
+            }, 413)
+        ws.append([_celda_xlsx(ws, valor) for valor in fila])
+
+    ws.auto_filter.ref = f'A1:{get_column_letter(len(columnas))}{total + 1}'
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue(), total
+
+
+def _respuesta_xlsx(contenido, prefijo):
+    nombre = f'{prefijo}_{datetime.now():%Y%m%d_%H%M}.xlsx'
+    return Response(
+        contenido,
+        mimetype=MIME_XLSX,
+        headers={'Content-Disposition': f'attachment; filename="{nombre}"'},
+    )
+
+def exportar_usuarios_service(permisos, actor_id=None):
+    denegado = _sin_permiso(
+        PERMISO_REPORTE_USUARIOS, "REPORTE_USUARIOS", "usuario", permisos, actor_id
+    )
+    if denegado:
+        return denegado
+
+    # Nunca se incluye la columna password
+    sql = f"""
+        SELECT u.userId, u.userRut, u.userNom, u.userApPat, u.userApMat, u.userMail,
+               u.userTelMovil, u.userTelFijo,
+               d.nombre   AS departamento,
+               r.rolGlosa AS rol,
+               m.modalidad AS modalidad,
+               u.direccion,
+               c.comuna   AS comuna,
+               u.fechaCreacion, u.fechaTerminoVig,
+               u.ActiveFlg, u.changePassFlg, u.intentosFallidos, u.bloqueadoHasta
+        FROM {T_USUARIO} u
+        LEFT JOIN {T_DEPARTAMENTO} d ON d.departamentoId = u.departamentoId
+        LEFT JOIN {T_ROL} r ON r.rolId = u.rolId
+        LEFT JOIN {T_MODALIDAD} m ON m.modalidadId = u.modalidad
+        LEFT JOIN {T_COMUNAS} c ON c.comunaId = u.comuna
+        ORDER BY u.userId
+    """
+    columnas = [
+        ('ID', 8), ('RUT', 13), ('Nombre', 20), ('Apellido paterno', 20),
+        ('Apellido materno', 20), ('Correo', 32), ('Teléfono móvil', 16),
+        ('Teléfono fijo', 16), ('Departamento', 24), ('Rol', 18),
+        ('Modalidad', 16), ('Dirección', 32), ('Comuna', 18),
+        ('Fecha creación', 19), ('Fecha término vigencia', 19), ('Activo', 9),
+        ('Debe cambiar clave', 12), ('Intentos fallidos', 11), ('Bloqueado hasta', 19),
+    ]
+
+    try:
+        with db_cursor() as cursor:
+            cursor.execute(sql)
+            filas = (
+                [r.userId, r.userRut, r.userNom, r.userApPat, r.userApMat, r.userMail,
+                 r.userTelMovil, r.userTelFijo, r.departamento, r.rol, r.modalidad,
+                 r.direccion, r.comuna, r.fechaCreacion, r.fechaTerminoVig,
+                 r.ActiveFlg, r.changePassFlg, r.intentosFallidos, r.bloqueadoHasta]
+                for r in _iterar(cursor)
+            )
+            contenido, total = _generar_xlsx('Usuarios', columnas, filas)
+
+            registrar_log(
+                cursor, "REPORTE", "REPORTE_USUARIOS",
+                usuario_id=actor_id, entidad="usuario",
+                datos_nuevos={"registros": total},
+            )
+
+        return _respuesta_xlsx(contenido, 'usuarios'), 200
+
+    except ServiceError as e:
+        return e.body, e.status
+    except Exception:
+        logger.exception("Error generando reporte de usuarios")
+        registrar_log_aparte(
+            "REPORTE", "REPORTE_USUARIOS", usuario_id=actor_id, entidad="usuario",
+            resultado="ERROR", mensaje_error="Error interno generando reporte",
+        )
+        return {'Mensaje': 'Error generando el reporte de usuarios'}, 500
+
+def exportar_logs_service(filtros, permisos, actor_id=None):
+    """filtros: fechaDesde y fechaHasta (AAAA-MM-DD), ambas obligatorias."""
+    denegado = _sin_permiso(
+        PERMISO_REPORTE_AUDITORIA, "REPORTE_LOGS", "logSistema", permisos, actor_id
+    )
+    if denegado:
+        return denegado
+
+    desde, hasta_excl, error = _rango_reporte(filtros)
+    if error:
+        return {'Mensaje': error}, 406
+
+    sql = f"""
+        SELECT l.logId, l.fechaLog, l.usuarioId,
+               {_nombre_completo_sql('u')} AS usuario,
+               l.modulo, l.accion, l.entidad, l.entidadId, l.resultado,
+               l.mensajeError, l.metodoHttp, l.endpoint, l.ip, l.userAgent,
+               l.datosAnteriores, l.datosNuevos
+        FROM {T_LOG} l
+        LEFT JOIN {T_USUARIO} u ON u.userId = l.usuarioId
+        WHERE l.fechaLog >= ? AND l.fechaLog < ?
+        ORDER BY l.fechaLog DESC, l.logId DESC
+    """
+    columnas = [
+        ('ID log', 10), ('Fecha', 19), ('ID usuario', 10), ('Usuario', 28),
+        ('Módulo', 14), ('Acción', 30), ('Entidad', 16), ('ID entidad', 10),
+        ('Resultado', 11), ('Mensaje de error', 40), ('Método', 9),
+        ('Endpoint', 36), ('IP', 16), ('User agent', 40),
+        ('Datos anteriores', 50), ('Datos nuevos', 50),
+    ]
+
+    try:
+        with db_cursor() as cursor:
+            cursor.execute(sql, (desde, hasta_excl))
+            filas = (
+                [r.logId, r.fechaLog, r.usuarioId, r.usuario, r.modulo, r.accion,
+                 r.entidad, r.entidadId, r.resultado, r.mensajeError, r.metodoHttp,
+                 r.endpoint, r.ip, r.userAgent, r.datosAnteriores, r.datosNuevos]
+                for r in _iterar(cursor)
+            )
+            contenido, total = _generar_xlsx('Logs del sistema', columnas, filas)
+
+            registrar_log(
+                cursor, "REPORTE", "REPORTE_LOGS",
+                usuario_id=actor_id, entidad="logSistema",
+                datos_nuevos={
+                    "fechaDesde": f"{desde:%Y-%m-%d}",
+                    "fechaHasta": f"{hasta_excl - timedelta(days=1):%Y-%m-%d}",
+                    "registros": total,
+                },
+            )
+
+        return _respuesta_xlsx(contenido, f'logs_{desde:%Y%m%d}_{(hasta_excl - timedelta(days=1)):%Y%m%d}'), 200
+
+    except ServiceError as e:
+        return e.body, e.status
+    except Exception:
+        logger.exception("Error generando reporte de logs")
+        registrar_log_aparte(
+            "REPORTE", "REPORTE_LOGS", usuario_id=actor_id, entidad="logSistema",
+            resultado="ERROR", mensaje_error="Error interno generando reporte",
+        )
+        return {'Mensaje': 'Error generando el reporte de logs'}, 500
+
+def exportar_logins_service(filtros, permisos, actor_id=None):
+    denegado = _sin_permiso(
+        PERMISO_REPORTE_AUDITORIA, "REPORTE_LOGINS", "intentoLogin", permisos, actor_id
+    )
+    if denegado:
+        return denegado
+
+    desde, hasta_excl, error = _rango_reporte(filtros)
+    if error:
+        return {'Mensaje': error}, 406
+
+    sql = f"""
+        SELECT i.intentoId, i.fechaIntento, i.usuarioId, i.identificador,
+               {_nombre_completo_sql('u')} AS usuario,
+               i.exitoso, i.motivoFallo, i.ip, i.userAgent
+        FROM {T_INTENTO_LOGIN} i
+        LEFT JOIN {T_USUARIO} u ON u.userId = i.usuarioId
+        WHERE i.fechaIntento >= ? AND i.fechaIntento < ?
+        ORDER BY i.fechaIntento DESC, i.intentoId DESC
+    """
+    columnas = [
+        ('ID intento', 11), ('Fecha', 19), ('ID usuario', 10),
+        ('Identificador ingresado', 32), ('Usuario', 28), ('Resultado', 11),
+        ('Motivo de fallo', 22), ('IP', 16), ('User agent', 50),
+    ]
+
+    try:
+        with db_cursor() as cursor:
+            cursor.execute(sql, (desde, hasta_excl))
+            filas = (
+                [r.intentoId, r.fechaIntento, r.usuarioId, r.identificador, r.usuario,
+                 'Exitoso' if r.exitoso else 'Fallido',
+                 MOTIVOS_FALLO.get(r.motivoFallo, r.motivoFallo),
+                 r.ip, r.userAgent]
+                for r in _iterar(cursor)
+            )
+            contenido, total = _generar_xlsx('Logins', columnas, filas)
+
+            registrar_log(
+                cursor, "REPORTE", "REPORTE_LOGINS",
+                usuario_id=actor_id, entidad="intentoLogin",
+                datos_nuevos={
+                    "fechaDesde": f"{desde:%Y-%m-%d}",
+                    "fechaHasta": f"{hasta_excl - timedelta(days=1):%Y-%m-%d}",
+                    "registros": total,
+                },
+            )
+
+        return _respuesta_xlsx(contenido, f'logins_{desde:%Y%m%d}_{(hasta_excl - timedelta(days=1)):%Y%m%d}'), 200
+
+    except ServiceError as e:
+        return e.body, e.status
+    except Exception:
+        logger.exception("Error generando reporte de logins")
+        registrar_log_aparte(
+            "REPORTE", "REPORTE_LOGINS", usuario_id=actor_id, entidad="intentoLogin",
+            resultado="ERROR", mensaje_error="Error interno generando reporte",
+        )
+        return {'Mensaje': 'Error generando el reporte de logins'}, 500

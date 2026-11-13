@@ -37,7 +37,7 @@ export default function Tickets() {
       ? "tecnico"
       : esUsuario
         ? "usuario"
-        : null;
+        : null; 
 
   async function fetchTickets(filtrosActuales = filters, paginaActual = pagina) {
     try {
