@@ -1,13 +1,3 @@
-"""Entrena el clasificador de subcategorías.
-
-Uso (desde la carpeta ai_service):
-
-    python -m scripts.train --dataset data/dataset_entrenamiento.csv --catalogo data/catalogo.tsv
-    python -m scripts.train --backend tfidf        # sin descargar el modelo de embeddings
-
-El CSV debe tener las columnas: titulo, descripcion, subcatId (0 = NO CORRESPONDE).
-El TSV del catálogo: id, subcategoria, descripcion, categoriaId.
-"""
 import argparse
 import os
 import sys
@@ -23,7 +13,7 @@ from sklearn.model_selection import GroupKFold, cross_val_predict
 from sklearn.pipeline import make_pipeline
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from app.utils.texto import construir_texto  # noqa: E402
+from app.utils.texto import construir_texto
 
 CATEGORIAS = {
     1: "Hardware", 2: "Software", 3: "Red", 4: "Seguridad",
@@ -75,7 +65,6 @@ def main():
     textos = [construir_texto(t, d) for t, d in zip(df.titulo, df.descripcion)]
     y = df.subcatId.values
 
-    # Grupos: asuntos casi idénticos van al mismo fold para no inflar la métrica
     grupos = (
         df.titulo.str.lower().str.replace(r"[\d\W_]+", " ", regex=True).str.strip().factorize()[0]
     )

@@ -3,6 +3,8 @@ from flask import Flask
 from flask_cors import CORS
 from flask_socketio import SocketIO
 
+from app.middleware.auth import init_auth
+
 ALLOWED_ORIGINS = os.getenv("FRONTEND_URL", "*").split(",")
 
 socketio = SocketIO(
@@ -19,5 +21,7 @@ def create_app():
     socketio.init_app(
         app
     )
+
+    init_auth(app)
 
     return app

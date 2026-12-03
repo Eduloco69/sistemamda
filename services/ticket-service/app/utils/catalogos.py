@@ -1,42 +1,14 @@
-import logging
+"""CRUD genérico de los mantenedores (catálogos), con registro en logSistema."""
+from app.utils.audit import registrar_log
+from app.utils.validaciones import a_bit
 
-from app.utils.audit import registrar_log, registrar_log_aparte
-from app.utils.is_color import is_color
-
-logger = logging.getLogger(__name__)
-
+# Marca para "conservar el valor actual" en actualizar_registro
 MANTENER = object()
 
-def a_bit(valor) -> int:
-    if isinstance(valor, str):
-        return 1 if valor.strip().lower() in ('1', 'true', 'si', 'sí', 'yes') else 0
-    return 1 if valor else 0
-
-
 def bit_o_mantener(data: dict, clave: str):
+    """a_bit(data[clave]) o MANTENER si no viene (actualizar_registro conserva el valor actual)."""
     return a_bit(data[clave]) if clave in data else MANTENER
 
-
-def validar_texto(valor, etiqueta: str, largo: int):
-    if not isinstance(valor, str) or not valor.strip():
-        return None, 'Faltan datos obligatorios'
-    valor = valor.strip()
-    if len(valor) > largo:
-        return None, f'{etiqueta} no puede superar los {largo} caracteres'
-    return valor, None
-
-def color_valido(color) -> bool:
-    return color is not None and is_color(str(color))
-
-def error_respuesta(mensaje, exc, status=400, *, accion=None, user_id=None,
-                    entidad=None, entidad_id=None):
-    logger.error("%s: %s", mensaje, exc, exc_info=exc)
-    if accion:
-        registrar_log_aparte(
-            'CATALOGO', accion, usuario_id=user_id, entidad=entidad,
-            entidad_id=entidad_id, resultado='ERROR', mensaje_error=str(exc),
-        )
-    return {'Mensaje': mensaje, 'Error': str(exc)}, status
 
 def existe_registro(cursor, tabla: str, pk: str, id_) -> bool:
     cursor.execute(f"SELECT 1 FROM {tabla} WHERE [{pk}] = ?", (id_,))
@@ -79,15 +51,3 @@ def actualizar_registro(cursor, tabla, pk, id_, campos: dict, *, entidad, accion
         datos_anteriores=anteriores, datos_nuevos=nuevos,
     )
     return True
-
-def entero_positivo(valor, nombre):
-    """Devuelve (int, None) o (None, mensaje_de_error)."""
-    if isinstance(valor, bool):
-        return None, f'{nombre} no es válido'
-    try:
-        numero = int(valor)
-    except (TypeError, ValueError):
-        return None, f'{nombre} no es válido'
-    if numero <= 0:
-        return None, f'{nombre} no es válido'
-    return numero, None

@@ -12,7 +12,6 @@ export default function AuthProvider({ children }) {
     verifySession()
   }, [])
 
-  // Llama a /auth/verify. Devuelve el usuario si la respuesta es 200, si no null.
   const refreshSession = useCallback(async () => {
 
     try {
@@ -89,13 +88,10 @@ export default function AuthProvider({ children }) {
     setUser(null)
   }
 
-  function hasPermission(permission) {
-
-    return (
-      user?.permisos?.includes(permission)
-      || false
-    )
-  }
+  // Los permisos los valida el backend (/auth/acceso, /auth/menu); aquí solo la sesión
+  const clearSession = useCallback(() => {
+    setUser(null)
+  }, [])
 
   return (
 
@@ -104,7 +100,7 @@ export default function AuthProvider({ children }) {
         user,
         login,
         logout,
-        hasPermission,
+        clearSession,
         refreshSession,
         loading
       }}

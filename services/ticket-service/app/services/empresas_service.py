@@ -1,29 +1,26 @@
 from app.utils.catalogos import (
-    a_bit,
     actualizar_registro,
     bit_o_mantener,
-    color_valido,
-    error_respuesta,
     insertar_registro,
-    validar_texto,
 )
-from app.utils.db import db_cursor
+from app.utils.constantes import T_EMPRESAS
+from app.utils.db import db_cursor, filas_a_dicts
+from app.utils.respuestas import error_catalogo
+from app.utils.validaciones import es_color, validar_texto
 
-T_EMPRESAS = "[MesaDeAyuda].[dbo].[empresas]"
 
 def ver_empresas_service():
     try:
         with db_cursor() as cursor:
             cursor.execute(f"SELECT * FROM {T_EMPRESAS}")
-            columns = [col[0] for col in cursor.description]
-            empresas = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            empresas = filas_a_dicts(cursor)
 
         return {
             'Mensaje': 'Empresas obtenidas correctamente',
             'Empresas': empresas
         }, 200
     except Exception as e:
-        return error_respuesta('Error obteniendo datos', e)
+        return error_catalogo('Error obteniendo datos', e)
 
 
 def crear_empresas_service(data, user_id=None):
@@ -34,7 +31,7 @@ def crear_empresas_service(data, user_id=None):
         return {'Mensaje': error}, 406
 
     color = data.get('color')
-    if not color_valido(color):
+    if not es_color(color):
         return {'Mensaje': 'Color ingresado no valido'}, 406
 
     try:
@@ -50,8 +47,8 @@ def crear_empresas_service(data, user_id=None):
             'EmpresaId': nuevo_id
         }, 200
     except Exception as e:
-        return error_respuesta('Error creando empresa', e, accion='EMPRESA_CREAR',
-                               user_id=user_id, entidad='empresa')
+        return error_catalogo('Error creando empresa', e, accion='EMPRESA_CREAR',
+                              user_id=user_id, entidad='empresa')
 
 def editar_empresa_service(data, empresaId, user_id=None):
     data = data or {}
@@ -61,7 +58,7 @@ def editar_empresa_service(data, empresaId, user_id=None):
         return {'Mensaje': error}, 406
 
     color = data.get('color')
-    if not color_valido(color):
+    if not es_color(color):
         return {'Mensaje': 'Color ingresado no valido'}, 406
 
     try:
@@ -80,5 +77,5 @@ def editar_empresa_service(data, empresaId, user_id=None):
 
         return {'Mensaje': 'Registro actualizado con exito'}, 200
     except Exception as e:
-        return error_respuesta('Error actualizando registro', e, accion='EMPRESA_EDITAR',
-                               user_id=user_id, entidad='empresa', entidad_id=empresaId)
+        return error_catalogo('Error actualizando registro', e, accion='EMPRESA_EDITAR',
+                              user_id=user_id, entidad='empresa', entidad_id=empresaId)

@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 import api from "../services/api";
 import useAuth from "../hooks/useAuth";
+import useAcceso from "../hooks/useAcceso";
 import { COMUNAS_POR_REGION } from "../data/ubicaciones";
 
 import "../styles/CreateTicket.css";
@@ -10,7 +11,8 @@ import "../styles/CreateTicket.css";
 export default function CreateTicket() {
 
     const navigate = useNavigate();
-    const { hasPermission, user } = useAuth();
+    const { user } = useAuth();
+    const { modo } = useAcceso();
 
     const [tipos, setTipos] = useState([]);
     const [categorias, setCategorias] = useState([]);
@@ -44,23 +46,14 @@ export default function CreateTicket() {
     const [creandoTicket, setCreandoTicket] = useState(false)
     const creandoTicketRef = useRef(false)
 
-    const esAdmin = hasPermission("CREAR_TICKETS_ADMIN");
-    const esTecnico = hasPermission("CREAR_TICKET_TEC");
-    const esUsuario = hasPermission("CREAR_TICKETS");
-
-    const modo = esAdmin
-        ? "admin"
-        : esTecnico
-            ? "tecnico"
-            : esUsuario
-                ? "usuario"
-                : null;
+    // Modo decidido por el backend (/auth/acceso/crear-ticket): admin | tecnico | usuario
+    const esAdmin = modo === "admin";
 
 
     useEffect(() => {
 
         if (!modo) {
-            navigate("/dashboard");
+            navigate("/tickets", { replace: true });
             return;
         }
 

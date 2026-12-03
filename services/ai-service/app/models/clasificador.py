@@ -1,7 +1,14 @@
+import logging
+import threading
+
 import joblib
 import numpy as np
 
+from flask import current_app
+
 from app.utils.texto import construir_texto
+
+logger = logging.getLogger(__name__)
 
 NO_CORRESPONDE_ID = 0
 
@@ -64,3 +71,22 @@ class Clasificador:
             resultados.append(item)
 
         return resultados
+
+
+# Instancia única, cargada la primera vez que se usa (el modelo es pesado)
+_clasificador = None
+_lock = threading.Lock()
+
+
+def obtener_clasificador():
+    """Clasificador cargado desde MODEL_PATH (se carga una sola vez por proceso)."""
+    global _clasificador
+
+    if _clasificador is None:
+        with _lock:
+            if _clasificador is None:
+                ruta = current_app.config["MODEL_PATH"]
+                _clasificador = Clasificador(ruta)
+                logger.info("Modelo cargado: versión %s (%s)", _clasificador.version, ruta)
+
+    return _clasificador

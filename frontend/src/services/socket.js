@@ -6,7 +6,10 @@ const socket = io(
 
   {
     withCredentials: true,
-    autoConnect: false
+    autoConnect: false,
+    auth: {
+      apiKey: import.meta.env.VITE_API_KEY
+    }
   }
 )
 

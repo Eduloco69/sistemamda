@@ -1,6 +1,6 @@
 from flask import Blueprint, request
 from app.controllers.auth_controller import *
-from shared.app.auth.middleware import auth_required
+from app.utils.auth import auth_required
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -28,8 +28,17 @@ def logout_route():
 @auth_bp.route("/verify", methods=['GET'])
 @auth_required
 def verify():
-    data = request.user
-    return data
+    return verify_controller()
+
+@auth_bp.route("/acceso/<pagina>", methods=['GET'])
+@auth_required
+def acceso_pagina(pagina):
+    return acceso_pagina_controller(pagina)
+
+@auth_bp.route("/menu", methods=['GET'])
+@auth_required
+def menu():
+    return menu_controller()
 
 @auth_bp.route("/token", methods=['GET'])
 def validar_token():

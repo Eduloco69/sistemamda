@@ -6,6 +6,8 @@ services:
       - "127.0.0.1:5011:8000"
     env_file:
       - .env
+    volumes:
+      - ./logs/gateway:/app/logs
     networks:
       - app-net
 
@@ -16,7 +18,7 @@ services:
     env_file:
       - .env
     volumes:
-      - ./shared:/shared
+      - ./logs/auth-service:/app/logs
     networks:
       - app-net
 
@@ -27,7 +29,6 @@ services:
     env_file:
       - .env
     volumes:
-      - ./shared:/shared
       - ./logs/ticket-service:/app/logs
     networks:
       - app-net
@@ -39,7 +40,7 @@ services:
     env_file:
       - .env
     volumes:
-      - ./shared:/shared
+      - ./logs/message-service:/app/logs
     networks:
       - app-net
 
@@ -50,7 +51,7 @@ services:
     env_file:
       - .env
     volumes:
-      - ./shared:/shared
+      - ./logs/notification-service:/app/logs
     networks:
       - app-net
 

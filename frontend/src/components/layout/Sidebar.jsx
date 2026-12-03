@@ -1,8 +1,8 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 import {
-  Menu,
   TicketPlus,
+  Bot,
   ClipboardList,
   Users,
   BarChart3,
@@ -12,15 +12,34 @@ import {
 
 import {useNavigate} from "react-router-dom"
 
-import useAuth from "../../hooks/useAuth"
+import api from "../../services/api"
 
 import "../../styles/Dashboard.css"
 
 
 export default function Sidebar() {
 
-  const { hasPermission } =
-    useAuth()
+  // Páginas visibles en el menú: las decide el backend (/auth/menu)
+  const [paginas, setPaginas] =
+    useState([])
+
+  useEffect(() => {
+
+    let cancelled = false
+
+    api.get("/auth/menu")
+      .then(response => {
+        if (!cancelled) setPaginas(response.data?.paginas || [])
+      })
+      .catch(() => {
+        if (!cancelled) setPaginas([])
+      })
+
+    return () => {
+      cancelled = true
+    }
+
+  }, [])
 
   const navigate =
     useNavigate()
@@ -33,7 +52,7 @@ export default function Sidebar() {
   const menu = [
 
     {
-      permission:"VER_MENU_NUEVO_TICKET",
+      pagina:"crear-ticket",
       label:"Nuevo Ticket",
       icon: TicketPlus,
       route:"/crear-ticket",
@@ -41,35 +60,42 @@ export default function Sidebar() {
     },
 
     {
-      permission:"VER_MENU_TICKETS",
+      pagina:"chatbot",
+      label:"Asistente",
+      icon: Bot,
+      route:"/asistente"
+    },
+
+    {
+      pagina:"tickets",
       label:"Tickets",
       icon: ClipboardList,
       route:"/tickets"
     },
 
     {
-      permission:"VER_MENU_USUARIOS",
+      pagina:"usuarios",
       label:"Usuarios",
       icon: Users,
       route:"/usuarios"
     },
 
     {
-      permission:"VER_MENU_DASHBOARDS",
+      pagina:"dashboard",
       label:"Dashboard",
       icon: BarChart3,
       route:"/dashboard"
     },
 
     {
-      permission:"VER_TICKETS_TODOS",
+      pagina:"reportes",
       label:"Reportes",
       icon: FileSpreadsheet,
       route:"/reportes"
     },
 
     {
-      permission:"VER_MENU_CONFIGURACION",
+      pagina:"configuracion",
       label:"Configuración",
       icon: Settings,
       route:"/configuracion"
@@ -110,10 +136,10 @@ export default function Sidebar() {
 
             return (
 
-              hasPermission(item.permission) && (
+              paginas.includes(item.pagina) && (
 
                 <button
-                  key={item.permission}
+                  key={item.pagina}
                   onClick={() => navigate(item.route)}
                   className={
                     item.primary

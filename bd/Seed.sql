@@ -94,7 +94,7 @@ INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (4, 'VER_MENU_USUARIOS', 'Ver 
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (5, 'VER_MENU_CONFIGURACION', 'Ver el menú de configuración de sistema')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (6, 'VER_MENU_NUEVO_TICKET', 'Ver menú para crear ticket')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (7, 'VER_MENU_PERFIL', 'Ver perfil propio')
-INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (8, 'CHATBOT', 'Ver y usar el chatbot para crear tickets')
+INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (8, 'VER_CHATBOT', 'Ver y usar el chatbot para crear tickets')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (9, 'CREAR_TICKETS', 'Permite crear tickets propios')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (10, 'CREAR_TICKET_TEC', 'Permite crear tickets a otros usuarios, se asignan automaticamente a quien los envia')
 INSERT INTO [MesaDeAyuda].[dbo].[permisos] VALUES (11, 'CREAR_TICKETS_ADMIN', 'Permite crear tickets a otros usuarios y asignarlos a uno mismo u otro usuario')

@@ -1,4 +1,7 @@
-T_HISTORIAL = "[MesaDeAyuda].[dbo].[historialTicket]"
+"""Historial del ticket (tabla historialTicket): registro y texto legible de cada evento."""
+from app.utils.constantes import T_HISTORIAL
+from app.utils.validaciones import a_bit
+
 
 def _cortar(valor, largo):
     if valor is None:
@@ -96,13 +99,13 @@ def describir_evento(evento):
             return "Se modificó el comentario de derivación."
 
         if tipo == "derivacionfinalizada":
-            if _es_verdadero(nuevo):
+            if a_bit(nuevo):
                 return "La derivación fue finalizada."
 
             return "La derivación quedó pendiente."
 
         if tipo == "activo":
-            if _es_verdadero(nuevo):
+            if a_bit(nuevo):
                 return "La derivación quedó activa."
 
             return "La derivación fue desactivada."
@@ -150,7 +153,3 @@ def _texto(valor):
         return "Sin valor"
 
     return str(valor).strip()
-
-
-def _es_verdadero(valor):
-    return str(valor).strip().lower() in ("1", "true", "sí", "si", "yes")

@@ -1,3 +1,6 @@
+from app.utils.logger import setup_logging
+setup_logging()
+
 from flask import Flask
 from app.routes.auth_routes import auth_bp
 

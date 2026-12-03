@@ -1,5 +1,6 @@
 from flask import request, jsonify, make_response
 from app.services.auth_service import *
+from app.services.acceso_service import acceso_pagina_service, menu_service
 
 def register():
     data = request.json
@@ -32,6 +33,19 @@ def logout():
     response = make_response({"message": "Logout exitoso"})
     response.delete_cookie("access_token")
     return response
+
+def verify_controller():
+    # Solo datos de sesión: los permisos los evalúa el backend (/auth/acceso, /auth/menu)
+    # (sin userId: el frontend no lo necesita; "mine" en el chat lo calcula message-service)
+    return jsonify({"email": request.user.get("email")}), 200
+
+def acceso_pagina_controller(pagina):
+    r, s = acceso_pagina_service(pagina, request.user["userId"])
+    return jsonify(r), s
+
+def menu_controller():
+    r, s = menu_service(request.user["userId"])
+    return jsonify(r), s
 
 def get_perfil():
     user_id = request.user["userId"]

@@ -1,6 +1,6 @@
 from flask import Blueprint
 
-from shared.app.auth.middleware import auth_required
+from app.utils.auth import auth_required
 
 from app.controllers.message_controller import get_messages, create_message
 

@@ -1,18 +1,12 @@
+"""Pasos de la creación de un ticket (validación, payload según el modo, inserts)."""
 import json
 
-from app.utils.historial import registrar_historial
 from app.utils.solicitante import resolve_solicitante
+from app.utils.validaciones import es_vacio, valor_opcional
 
 MAX_TITULO = 50
 MAX_DESCRIPCION = 1000
 MAX_DIRECCION = 255
-
-def _opcional(valor):
-    if valor is None:
-        return None
-    if isinstance(valor, str) and valor.strip().lower() in ("", "undefined", "null"):
-        return None
-    return valor
 
 def build_payload(mode, user_id, data):
 
@@ -85,9 +79,9 @@ def insert_ticket(cursor, p):
             p["solicitanteTicket"],
             p["usuarioTicketCreacion"],
             p["usuarioTicketAsignado"],
-            _opcional(p.get("ubicacionTicket")),
-            _opcional(p.get("direccion")),
-            _opcional(p.get("comuna")),
+            valor_opcional(p.get("ubicacionTicket")),
+            valor_opcional(p.get("direccion")),
+            valor_opcional(p.get("comuna")),
         )
     )
 
@@ -128,10 +122,6 @@ def update_ticket_number(cursor, ticket_id, nro):
     )
 
 
-def insert_history(cursor, ticket_id, user_id):
-    registrar_historial(cursor, ticket_id, "CREACION", user_id, valor_nuevo="Ticket creado")
-
-
 def insert_initial_message(cursor, ticket_id, mensaje, user_id):
 
     sql = """
@@ -145,10 +135,6 @@ def insert_initial_message(cursor, ticket_id, mensaje, user_id):
     cursor.execute(sql, (ticket_id, mensaje, user_id))
 
     return cursor.fetchone()[0]
-
-
-def _vacio(valor):
-    return valor is None or valor == "undefined" or not str(valor).strip()
 
 
 def validate_ticket_data(data):
@@ -168,16 +154,16 @@ def validate_ticket_data(data):
     elif len(str(descripcion)) > MAX_DESCRIPCION:
         errores.append(f"La descripción no puede superar los {MAX_DESCRIPCION} caracteres")
 
-    if _vacio(data.get("tipoTicket")):
+    if es_vacio(data.get("tipoTicket")):
         errores.append("El tipo de ticket es obligatorio")
 
-    if _vacio(data.get("prioridadTicket")):
+    if es_vacio(data.get("prioridadTicket")):
         errores.append("La prioridad del ticket es obligatoria")
 
-    if _vacio(data.get("subcategoriaTicket")):
+    if es_vacio(data.get("subcategoriaTicket")):
         errores.append("La subcategoría del ticket es obligatoria")
 
-    direccion = _opcional(data.get("direccion"))
+    direccion = valor_opcional(data.get("direccion"))
     if direccion is not None and len(str(direccion)) > MAX_DIRECCION:
         errores.append(f"La dirección no puede superar los {MAX_DIRECCION} caracteres")
 

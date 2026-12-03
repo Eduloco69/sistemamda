@@ -1,5 +1,7 @@
 import logging
 
+from app.utils.validaciones import texto_opcional
+
 logger = logging.getLogger(__name__)
 
 MODALIDAD_PRESENCIAL = 1
@@ -9,15 +11,8 @@ class UbicacionError(Exception):
     """Error de validación de la ubicación del ticket (se responde 406)."""
 
 
-def _texto(valor):
-    if valor is None:
-        return None
-    texto = str(valor).strip()
-    return None if texto.lower() in ("", "undefined", "null") else texto
-
-
 def _entero(valor, nombre):
-    texto = _texto(valor)
+    texto = texto_opcional(valor)
     if texto is None:
         return None
     try:
@@ -71,7 +66,7 @@ def ubicacion_para_usuario(cursor, usuario):
     sucursales = sucursales_de_departamento(cursor, usuario.get("departamentoId"))
 
     # Presencial: solo sucursal, dirección y comuna no se consideran
-    direccion = None if presencial else _texto(usuario.get("direccion"))
+    direccion = None if presencial else texto_opcional(usuario.get("direccion"))
     comuna = None if presencial else usuario.get("comuna")
 
     if presencial:
@@ -119,7 +114,7 @@ def normalizar_ubicacion_ticket(cursor, payload):
       - Solicitante externo: cualquier sucursal activa.
     """
     sucursal_id = _entero(payload.get("ubicacionTicket"), "La sucursal")
-    direccion = _texto(payload.get("direccion"))
+    direccion = texto_opcional(payload.get("direccion"))
     comuna_id = _entero(payload.get("comuna"), "La comuna")
 
     usuario_id = payload.get("usuarioSolicitudTicket")

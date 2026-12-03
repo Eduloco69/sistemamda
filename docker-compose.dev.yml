@@ -9,6 +9,7 @@ services:
       - .env
     volumes:
       - ./api-gateway:/app
+      - ./logs/gateway:/app/logs
     networks:
       - app-net
 
@@ -21,7 +22,7 @@ services:
       - .env
     volumes:
       - ./services/auth-service:/app
-      - ./shared:/shared
+      - ./logs/auth-service:/app/logs
     networks:
       - app-net
 
@@ -34,7 +35,6 @@ services:
       - .env
     volumes:
       - ./services/ticket-service:/app
-      - ./shared:/shared
       - ./logs/ticket-service:/app/logs
     networks:
       - app-net
@@ -48,7 +48,7 @@ services:
       - .env
     volumes:
       - ./services/message-service:/app
-      - ./shared:/shared
+      - ./logs/message-service:/app/logs
     networks:
       - app-net
 
@@ -61,7 +61,7 @@ services:
       - .env
     volumes:
       - ./services/notification-service:/app
-      - ./shared:/shared
+      - ./logs/notification-service:/app/logs
     networks:
       - app-net
 

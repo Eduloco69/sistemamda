@@ -1,3 +1,6 @@
+"""Seguridad del login: registro de intentos y bloqueo temporal por intentos fallidos."""
+import math
+
 from app.utils.audit import get_request_context
 
 T_USUARIO = "[MesaDeAyuda].[dbo].[usuario]"
@@ -5,6 +8,14 @@ T_INTENTO = "[MesaDeAyuda].[dbo].[intentoLogin]"
 
 MAX_LOGIN_ATTEMPTS = 5
 LOCK_MINUTES = 15
+LOGIN_BLOCKED_STATUS = 401
+
+MOTIVOS_FALLO = {
+    'CLAVE_INCORRECTA': 'Clave incorrecta',
+    'USUARIO_INEXISTENTE': 'Usuario inexistente',
+    'USUARIO_INACTIVO': 'Usuario inactivo',
+    'CUENTA_BLOQUEADA': 'Cuenta bloqueada',
+}
 
 
 def registrar_intento_login(cursor, usuario_id, identificador, exitoso, motivo_fallo=None) -> None:
@@ -53,3 +64,12 @@ def limpiar_bloqueo(cursor, user_id) -> None:
         """,
         (user_id,),
     )
+
+
+def respuesta_bloqueo(segundos=None):
+    """Respuesta de cuenta bloqueada, con los minutos que faltan (o LOCK_MINUTES)."""
+    minutos = LOCK_MINUTES if segundos is None else max(1, math.ceil(segundos / 60))
+    return {
+        "Error": f"Cuenta bloqueada temporalmente por intentos fallidos. "
+                 f"Intente nuevamente en {minutos} minuto(s)"
+    }, LOGIN_BLOCKED_STATUS

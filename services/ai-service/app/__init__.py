@@ -4,17 +4,11 @@ import os
 from flask import Flask
 
 from app.config import Config
+from app.utils.logger import setup_logging
 
 
 def create_app():
-    os.makedirs("logs", exist_ok=True)
-    logging.basicConfig(
-        filename="logs/ai_service.log",
-        level=logging.INFO,
-        format="%(asctime)s - %(levelname)s - %(message)s",
-        force=True,
-    )
-    logging.getLogger().addHandler(logging.StreamHandler())
+    setup_logging()
 
     app = Flask(__name__)
     app.config.from_object(Config)
@@ -25,9 +19,9 @@ def create_app():
 
     with app.app_context():
         try:
-            from app.services.clasificacion_service import _obtener_clasificador
+            from app.models.clasificador import obtener_clasificador
 
-            _obtener_clasificador()
+            obtener_clasificador()
         except FileNotFoundError:
             logging.getLogger(__name__).warning(
                 "Modelo no encontrado en %s. Ejecuta scripts/train.py", Config.MODEL_PATH

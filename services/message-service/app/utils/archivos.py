@@ -1,44 +1,57 @@
+"""Adjuntos de mensajes: subida al FTP y registro en la tabla adjunto.
+(Copia de ticket-service/app/utils/archivos.py; mantener ambas iguales.)"""
+import logging
 import os
-from uuid import uuid4
 from ftplib import FTP
+from uuid import uuid4
+
 from werkzeug.utils import secure_filename
 
+logger = logging.getLogger(__name__)
 
 FTP_HOST = os.getenv('FTP_HOST')
 FTP_PORT = int(os.getenv('FTP_PORT'))
 FTP_USER = os.getenv('FTP_USER')
 FTP_PASSWORD = os.getenv('FTP_PASSWORD')
 FTP_FOLDER = os.getenv('FTP_FOLDER')
+FTP_TIMEOUT = 30
+
+MAX_EXTENSION = 8
 
 
-def save_attachments(cursor, ticket_id, mensaje_id, user_id, files):
+def _conectar():
+    ftp = FTP(timeout=FTP_TIMEOUT)
+    ftp.connect(host=FTP_HOST, port=FTP_PORT)
+    ftp.login(user=FTP_USER, passwd=FTP_PASSWORD)
+    ftp.cwd(FTP_FOLDER)
+    return ftp
+
+
+def _cerrar(ftp):
+    try:
+        ftp.quit()
+    except Exception:
+        ftp.close()
+
+
+def guardar_adjunto(cursor, ticket_id, mensaje_id, user_id, files):
+
+    archivos = [f for f in (files or []) if f and f.filename]
+
+    if not archivos:
+        return []
 
     adjuntos = []
-    ftp = None
+    subidos = []
+    ftp = _conectar()
 
     try:
-        ftp = FTP()
+        for file in archivos:
 
-        ftp.connect(
-            host=FTP_HOST,
-            port=FTP_PORT
-        )
-
-        ftp.login(
-            user=FTP_USER,
-            passwd=FTP_PASSWORD
-        )
-
-        ftp.cwd(FTP_FOLDER)
-
-        for file in files:
-            if not file or file.filename == "":
-                continue
-
-            original_filename = secure_filename(file.filename)
+            original_filename = secure_filename(file.filename) or "archivo"
 
             extension = (
-                original_filename.rsplit(".", 1)[-1].lower()
+                original_filename.rsplit(".", 1)[-1].lower()[:MAX_EXTENSION]
                 if "." in original_filename
                 else ""
             )
@@ -50,11 +63,8 @@ def save_attachments(cursor, ticket_id, mensaje_id, user_id, files):
             )
 
             file.stream.seek(0)
-
-            ftp.storbinary(
-                f"STOR {filename}",
-                file.stream
-            )
+            ftp.storbinary(f"STOR {filename}", file.stream)
+            subidos.append(filename)
 
             cursor.execute(
                 """
@@ -81,10 +91,8 @@ def save_attachments(cursor, ticket_id, mensaje_id, user_id, files):
                 )
             )
 
-            adjunto_id = cursor.fetchone()[0]
-
             adjuntos.append({
-                "adjuntoId": adjunto_id,
+                "adjuntoId": cursor.fetchone()[0],
                 "nombre": original_filename,
                 "nombreServidor": filename,
                 "extension": extension
@@ -92,12 +100,12 @@ def save_attachments(cursor, ticket_id, mensaje_id, user_id, files):
 
         return adjuntos
 
-    except Exception as e:
-        raise
-
-    finally:
-        if ftp:
+    except Exception:
+        for nombre in subidos:
             try:
-                ftp.quit()
+                ftp.delete(nombre)
             except Exception:
-                ftp.close()
+                logger.warning("No se pudo borrar el archivo huérfano %s", nombre)
+        raise
+    finally:
+        _cerrar(ftp)

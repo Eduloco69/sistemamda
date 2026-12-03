@@ -22,7 +22,7 @@ import { useNavigate, useParams } from "react-router-dom"
 
 import api from "../services/api"
 import socket from "../services/socket"
-import useAuth from "../hooks/useAuth"
+import useAcceso from "../hooks/useAcceso"
 import { COMUNAS_POR_REGION } from "../data/ubicaciones"
 import "../styles/TicketDetail.css"
 
@@ -105,23 +105,6 @@ function errMsg(error) {
 
   return data?.Mensaje || "No fue posible realizar la operación."
 }
-
-function tienePermiso(user, ...permisos) {
-
-  const lista = user?.permisos || user?.permissions || user?.Permisos
-
-  return (
-    Array.isArray(lista) &&
-    lista.some(p =>
-      permisos.includes(
-        typeof p === "string"
-          ? p
-          : p?.permiso || p?.nombre || p?.Permiso || p?.codigo
-      )
-    )
-  )
-}
-
 
 const ACCIONES = [
   { label: "Anular", estado: 2 },
@@ -430,7 +413,8 @@ export default function TicketDetail() {
 
   const { id } = useParams()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  // Acciones permitidas decididas por el backend (/auth/acceso/ticket-detalle)
+  const { puede } = useAcceso()
 
   const [data, setData] = useState(null)
 
@@ -477,10 +461,10 @@ export default function TicketDetail() {
     Number(ticket?.estadoTicketId) === 8 ||
     estadoActual === "anulado" ||
     estadoActual === "cerrado"
-  const puedeGestionar = tienePermiso(user, "GESTIONAR_TICKET", "GESTIONAR_TICKET_ADMIN")
-  const esUsuario = tienePermiso(user, "CREAR_TICKETS");
-  const puedeModificar = tienePermiso(user, "MODIFICAR_TICKET")
-  const puedeElegirAdmin = tienePermiso(user, "CREAR_TICKETS_ADMIN")
+  const puedeGestionar = puede("gestionar")
+  const esUsuario = puede("responder")
+  const puedeModificar = puede("modificar")
+  const puedeElegirAdmin = puede("elegirAdmin")
   const derivaciones = (data?.derivaciones || []).filter(d => d.activo !== false)
 
   const patchForm = patch => setForm(f => ({ ...f, ...patch }))
@@ -530,9 +514,13 @@ export default function TicketDetail() {
 
   async function loadMessages() {
 
-    const res = await api.get(`/message/${id}`)
-
-    setMensajes(res.data.mensajes || [])
+    try {
+      const res = await api.get(`/message/${id}`)
+      setMensajes(res.data.mensajes || [])
+    } catch {
+      // Sin acceso o ticket inexistente: message-service responde 403/404
+      setMensajes([])
+    }
   }
 
 
@@ -995,33 +983,43 @@ export default function TicketDetail() {
 
   useEffect(() => {
 
+    let cancelled = false
+
+    // El gateway valida sesión y acceso al ticket antes de unir el socket a su sala.
+    // Se vuelve a unir en cada (re)conexión, porque al reconectar se pierden las salas.
+    const unirse = () => socket.emit("join_ticket", { ticketId: id })
+
+    const onNewMessage = msg => {
+
+      if (String(msg.ticketId) !== String(id)) return
+
+      // Recarga desde el backend: message-service indica qué mensajes son propios ("mine")
+      loadMessages()
+    }
+
     async function init() {
 
       const ok = await loadTicket()
 
-      if (!ok) return
+      if (!ok || cancelled) return
 
       await loadMessages()
 
-      if (!socket.connected) socket.connect()
+      if (cancelled) return
 
-      socket.emit("join_ticket", { ticketId: id })
+      socket.on("connect", unirse)
+      socket.on("new_message", onNewMessage)
 
-      socket.on("new_message", msg => {
-
-        if (String(msg.ticketId) !== String(id)) return
-
-        setMensajes(prev => [
-          ...prev,
-          { ...msg, mine: msg.usuario.userId === user.userId }
-        ])
-      })
+      if (socket.connected) unirse()
+      else socket.connect()
     }
 
     init()
 
     return () => {
-      socket.off("new_message")
+      cancelled = true
+      socket.off("connect", unirse)
+      socket.off("new_message", onNewMessage)
     }
 
   }, [id])

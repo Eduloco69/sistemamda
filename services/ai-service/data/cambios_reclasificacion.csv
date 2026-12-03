@@ -1,0 +1,147 @@
+﻿id,titulo,antes,despues,motivo
+87,SOLICITUD COMPUTADOR NUEVA SUCURSAL VITACURA,49,1,solicitud de equipo
+123,Nuevo ingreso Dr. Joan Ibañez Rut 17266442-3 Psq. CM Santa Lucia-Providencia-Centro Trasplante,51,50,ingreso/incorporación/sociedad/labor de profesional
+135,Teletrabajo 31/12 Valeria Parra,0,1,solicitud de equipo
+138,"[Externo] Re: RAMOS HUERTA, CARLOS FELIPE Rut 11975869-6, 1023502825",0,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"
+142,ACTIVAR USUARIOS DE SONDA - PRACTICANTE,17,38,creación de usuario Sonda (regla)
+159,"Incorporación a CM Vitacura. Rodrigo Francisco Aros Rojas, Psicólogo, Rut: 20118957-8",51,50,ingreso/incorporación/sociedad/labor de profesional
+169,PROBLEMAS CON EXCEL,1,14,"instalación/falla de software (Sonda QA, Excel, Adobe)"
+170,PROBLEMAS CON EXCEL,1,14,"instalación/falla de software (Sonda QA, Excel, Adobe)"
+214,SOLICITUD - CAMBIO FECHA PRESTACIÓN,48,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"
+227,Nuevos Profesionales que pasan a HHMM Carla Argudo Rut: 14710432-4 medico familiar. CM Escuela Militar-Providencia-TLM,51,50,ingreso/incorporación/sociedad/labor de profesional
+258,Le agradecemos por participar en la campaña de suplantación de identidad (phishing).,0,28,correo sospechoso / phishing
+259,Gracias por informarnos de un cebo.,0,28,correo sospechoso / phishing
+261,Cuentas Paquetes,48,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"
+271,"CTA 10521298-2 EPISODIO 1023429864 SILVA  ORTEGA, MARIANO ALBERTO Rut 24188087-7",48,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"
+299,PC,1,27,terceros tomando control del PC
+318,Cambio de datos bancarios para pago,0,50,parametrización de profesional
+320,acceso bloqueado a carpetas compartidas,31,32,acceso a carpeta compartida
+328,SOLICITUD CUENTA NUEVA PRACTICANTE  ISIDORA CASTRO RUT 22527012-0 ZONA ORIENTE,51,38,cuentas/credenciales de practicante o ejecutivo nuevo
+329,DRA.  Macarena Moreno Patiño RUT 18.208.234-1,51,50,ingreso/incorporación/sociedad/labor de profesional
+372,Nuevo Ingreso Fonoaudiólogo Adrian Castillo Rut: 16086081-2 CM Santa Lucia.,51,50,ingreso/incorporación/sociedad/labor de profesional
+375,"CT A10549262-1 EPISODIO 1023502186 ESCALONA  DE RICHARDS,LIGIA JOSEFINA Rut 28637450-6",48,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"
+392,SOLICITUD CAMARA ANGELO AGUIAR,6,8,cámara/altavoz = videoconferencia
+412,Habilitación notebook,1,38,configurar/habilitar sesión en PC
+435,Habilitación pc quito,1,38,configurar/habilitar sesión en PC
+439,Cargados Notebook Isavot Villarroel,1,9,cargador = alimentación eléctrica
+445,AUTORIZACION CAJA,17,51,corrección de caja (regla)
+459,"Nuevo ingreso Ps Belén Ignacia Guzmán Peña, RUT 19704615-5  Cm Alcántara.",51,50,ingreso/incorporación/sociedad/labor de profesional
+462,Correo,12,28,correo sospechoso / phishing
+465,Correo,12,28,correo sospechoso / phishing
+486,Incorporación a TLM Dra. Micaela Antonia Martínez Correa Rut: 20181665-3,51,50,ingreso/incorporación/sociedad/labor de profesional
+494,"SOLICITUD DEVOLUCION A LA RED PCTE : FERNANDEZ ROJAS, MARGARITA DEL CARMEN Rut 5921718-6",0,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"
+504,Aviso de suspensión de servicio carpetas compartidas 05-11-2025,32,0,aviso de suspensión programada
+544,Cambio a Factura Afecta comisión Sociedad 78177176-7,51,50,ingreso/incorporación/sociedad/labor de profesional
+557,ACTUALIZACION DE CARGO Y PIE DE FIRMA EN OUTLOOK,51,12,gestión de correo/listas/firma
+568,"PROFESIONAL ARROSAMENA CUCURELLA, JOSE MANUEL RUT: 17268706-7.",51,50,ingreso/incorporación/sociedad/labor de profesional
+574,CAMBIO PANTALLA PC OFICINA PROSEGUR    LIRA,1,44,pantallas/monitores
+576,SOLICITUD ADAPTADOR CABLE DE RED PARA NOTEBOOK VICTOR MARTINEZ,1,6,"periférico (adaptador, teclado)"
+585,Solicitud / Cambio De Fecha Caja Sonda OCT-  2025,17,51,corrección de caja (regla)
+586,Turno Cierre 23/10,0,8,cámara/altavoz = videoconferencia
+592,Turno Cierre 22/10,0,8,cámara/altavoz = videoconferencia
+609,Nuevo ingreso Profesional Claudio Pérez Vidal Psicólogo Rut: 14151526-8 CMP,51,50,ingreso/incorporación/sociedad/labor de profesional
+616,HABILITACION DE PC C MARTINEZ,1,38,configurar/habilitar sesión en PC
+617,[Externo] Fwd: Respuesta automática: [Externo] Contacto en ASOMEDUC,0,34,otorgar acceso a plataforma/unidad
+626,SOLUCITUD CREDENCIALES PRACTICANTE GERALDI GALLEGO,50,38,cuentas/credenciales de practicante o ejecutivo nuevo
+627,Incorporación a TLM Penny Yen Rut: 17552741-9 Fisiatra,51,50,ingreso/incorporación/sociedad/labor de profesional
+633,"Nuevo ingreso psicóloga Camila Jalilie Larrondo, Rut 17086354-2 CM Alcántara.",51,50,ingreso/incorporación/sociedad/labor de profesional
+636,"Nuevo ingreso psicóloga Catalina Letelier Rodríguez, Rut 15959657-5 CM Alcántara.",51,50,ingreso/incorporación/sociedad/labor de profesional
+643,"Nuevo ingreso psicólogo Matías González Minchel, Rut  20283898-7  CM Alcántara.",51,50,ingreso/incorporación/sociedad/labor de profesional
+644,Solicitud de labor en Sonda  N° de EP 1022809040,51,50,ingreso/incorporación/sociedad/labor de profesional
+646,"Incorporación Amb psicóloga María Piedad Salles Sapag, Rut 20118596-3 CM Alcántara.",51,50,ingreso/incorporación/sociedad/labor de profesional
+651,SOLICITUD CREDENCIALES ANGELO AGUIAR RAMIREZ,50,38,cuentas/credenciales de practicante o ejecutivo nuevo
+653,PROBLEMA CON ADOBE EN PC LIRA,1,14,"instalación/falla de software (Sonda QA, Excel, Adobe)"
+661,Creación usuario sonda abonos pronto pago Santa Lucía.,17,38,creación de usuario Sonda (regla)
+666,"Nuevo ingreso Dra. Tatiana Zarate Zorrilla, Rut 24.976.804-9 Neuróloga.",51,50,ingreso/incorporación/sociedad/labor de profesional
+668,CAMBIO DE CAMARA YOJAN M.,6,8,cámara/altavoz = videoconferencia
+702,Solicitud / Cambio De Fecha Caja Sonda ENERO -  2026,17,51,corrección de caja (regla)
+736,[Externo] Comunicado Softland Cloud: Cambio de Remote Desktop Client a Windows App,1,0,comunicado/aviso automático o vacío
+738,Solicitud de credenciales (Alumno en Practica),50,38,cuentas/credenciales de practicante o ejecutivo nuevo
+791,Valor a modificar Sonda Psicologa Serrat - CM Providencia,17,48,prestación/valor en Sonda
+793,Correo extraño,12,28,correo sospechoso / phishing
+843,Cuenta Paquete EP:1023267402 CTA10561736-1,48,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"
+863,MODIFICACION CORREO SUPERVISORES ASOMEDUC - CONVENIOS ASOMEDUC,50,12,gestión de correo/listas/firma
+866,CONFIGURAR COMPUTADOR,1,38,configurar/habilitar sesión en PC
+876,Acceso a unidad de Facturación,51,34,otorgar acceso a plataforma/unidad
+888,Solicitud / Cambio De Fecha Caja Sonda Febrero-  2026,17,51,corrección de caja (regla)
+906,[Externo] RESETEAR ACCESO A SONDA (Dr Francisco Acevedo C.),17,30,solicitud de nueva clave
+911,CAMBIO DE ROL EN SONDA KAREN PEREZ SEPULVEDA,17,34,cambio de rol (regla)
+938,[Externo] Clave Bloqueada,31,30,solicitud de nueva clave
+1004,[Externo] Release Notes versão 3.3.10 do Portal TaxRules,17,0,comunicado/aviso automático o vacío
+1051,Nuevo ingreso Dr. Erwin Giesen Amtmann Rut: 8272864-3 Ginecólogo (CM Rancagua),51,50,ingreso/incorporación/sociedad/labor de profesional
+1062,CAJA ABIERTA SISALUD CM SAN JORGE,17,51,corrección de caja (regla)
+1072,Corroboración Ayudante Pcte Juan Iturriaga Infante Rut 10364230-2 EP 1024625734,51,50,ingreso/incorporación/sociedad/labor de profesional
+1080,Nuevo Ingreso Dra. Alena Gallardo Intensivista Pediátrica. Rut: 8398733-2 (CSC),51,50,ingreso/incorporación/sociedad/labor de profesional
+1090,Cargador,1,9,cargador = alimentación eléctrica
+1104,[Externo] Problemas de Acceso al Portal Escritorio,17,0,comunicado/aviso automático o vacío
+1111,"[Externo] Facturación Sociedad, Dr. Sebastián Mancilla",51,50,ingreso/incorporación/sociedad/labor de profesional
+1113,CAMBIO DE DE NOTA DE CREDITO A BOLETA  ELECTRONICA,0,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"
+1122,Solicitud configuración de PC Sandra Lagos,1,38,configurar/habilitar sesión en PC
+1129,Nuevo ingreso Dra. Camila Villalobos Rut: 16301559-5 Infectología (CM Reñaca),51,50,ingreso/incorporación/sociedad/labor de profesional
+1138,CAMARA PC QUITO,6,8,cámara/altavoz = videoconferencia
+1145,PROBLEMAS PANTALLA PC LIRA 85 PISO 4,1,44,pantallas/monitores
+1168,INSTALACION PANTALLAS DE PC A LA PARED      SANTA LUCIA,1,44,pantallas/monitores
+1191,CAJA NO CERRADA EN SISALUD caja 686,17,51,corrección de caja (regla)
+1217,INSTALACION PANTALLAS DE PC A LA PARED      SANTA LUCIA,1,44,pantallas/monitores
+1251,Cuentas con paquete SAP 30-12-2025.,48,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"
+1262,SOLICITUD CÁMARA NUEVA PARA CLAUDIA RIVERO,6,8,cámara/altavoz = videoconferencia
+1263,SOLICITUD CÁMARA NUEVA PARA CLAUDIA RIVERO,6,8,cámara/altavoz = videoconferencia
+1270,Solicitud de labor pabellón en Sonda N° de EP 1025062831  Dr. FELIPE PALACIOS CARDENAS RUT 16651721-4.,51,50,ingreso/incorporación/sociedad/labor de profesional
+1321,SOLICITUD CAMARA PUESTOS DIAGONAL PARAGUAY,6,8,cámara/altavoz = videoconferencia
+1368,INSTALACIÓN DE SONDA QA EN PC DE JAVIERA SOTO Y MARIA SALAZAR,1,14,"instalación/falla de software (Sonda QA, Excel, Adobe)"
+1394,SOLICITUD ACCESO CARPETA COMPARTIDA,34,32,acceso a carpeta compartida
+1432,[Externo] Re: Dr. Sebastian Sepulveda Marín 17175994-3,0,50,parametrización de profesional
+1456,"CTA 11045925-1 EPISODIO 1025009236 HEDBERG  PEREZ, JUAN CARLOS Rut 7869568-4",51,50,ingreso/incorporación/sociedad/labor de profesional
+1464,Nominas de Recaudación - Usuario: CPAVEZ,0,34,otorgar acceso a plataforma/unidad
+1497,"[Externo] Cambio de BHE a Factura, Dra. Andrea Sepúlveda Silva",51,50,ingreso/incorporación/sociedad/labor de profesional
+1504,Cuenta Sonda ejecutivo nuevo Lira 85,17,38,creación de usuario Sonda (regla)
+1516,Solicitud de labor en pabellón Dra. espinosa medicina interna  N° DE EP 1025303907,51,50,ingreso/incorporación/sociedad/labor de profesional
+1547,ESPECIALIDAD DRA MARIA CECILIA VIZCAYA RUT 12524016-K,51,50,ingreso/incorporación/sociedad/labor de profesional
+1593,Ajuste funcional – Carta de Resguardo en SONDA,0,17,mejora o cambio en app interna (Sonda)
+1594,Mejora Proceso – Seguros complementarios - Bonos Electronicos,0,17,mejora o cambio en app interna (Sonda)
+1604,Incorporación a Hospitalario Imán Shehadeh Rut: 17603814-4.,51,50,ingreso/incorporación/sociedad/labor de profesional
+1606,ACCESO SONDA SILVIA GUAJARDO,17,31,desbloqueo de usuario (regla)
+1610,correo contacto Asomeduc,0,12,gestión de correo/listas/firma
+1628,[Externo] Re: Nuevo ingreso Dra. Javiera Sepulveda 18584194-4 (Dermatóloga). CM Rancagua.,0,50,parametrización de profesional
+1666,"SOLICITUD USUARIO E INSTRUCTIVO APP DRA MORENO PATIÑO, MACARENA NATALIA RUT 18208234-1",51,50,ingreso/incorporación/sociedad/labor de profesional
+1672,Solicitud de creación  de labor en Sonda  Dr. Scheu N° de EP   1025316148,17,50,parametrización de profesional
+1674,IMPORTANTE: Cambio en el menú principal de Sonda // Facturación - Bonos - Seguros,51,17,mejora o cambio en app interna (Sonda)
+1677,"Cambio a rut empresa, Dra. Isabel Valles",51,50,ingreso/incorporación/sociedad/labor de profesional
+1685,"[Externo] Cambio recepción boleta a factura, Dr. Benjamin Guiloff",51,50,ingreso/incorporación/sociedad/labor de profesional
+1687,INSTALACION PANTALLAS DE PC A LA PARED      SANTA LUCIA,1,44,pantallas/monitores
+1688,INSTALACION PANTALLAS DE PC A LA PARED      SANTA LUCIA,1,44,pantallas/monitores
+1698,SOLICITUD ACCESO A REPORTES,34,32,acceso a carpeta compartida
+1723,SOLICITUD CREACION USUARIO SONDA E INTRANET,17,38,creación de usuario Sonda (regla)
+1733,Camara Sala reuniones,6,8,cámara/altavoz = videoconferencia
+1738,DRA. Josefina Saez Binelli RUT 17090314-5,51,50,ingreso/incorporación/sociedad/labor de profesional
+1776,Solicitud Cambio De Fecha // Caja Sonda Julio - 2026,17,51,corrección de caja (regla)
+1802,CONSULTA ESPECIALIDAD PROFESIONAL LUCIANA CRISTPINO GASTELUMENDI RUT 22492080-6,51,50,ingreso/incorporación/sociedad/labor de profesional
+1803,Cambio de correo Dr. PATRICIO GIACAMAN FERNANDEZ RUT 7514297-8,51,50,parametrización de profesional
+1804,CONSULTA ESPECIALIDAD PROFESIONAL LUCIANA CRISTPINO GASTELUMENDI RUT 22492080-6,51,50,ingreso/incorporación/sociedad/labor de profesional
+1822,BAJA CUENTAS MARTIN SANDOVAL RUT 22416473-4  CM SAN JORGE,51,33,baja de cuentas
+1827,Cuenta Sonda nuevo ejecutivo Asomeduc - CM Providencia,17,38,creación de usuario Sonda (regla)
+1854,SOLICITUD CREDENCIALES ALUMNO EN PRACTICA MAXIMILIANO ARMIJO,50,38,cuentas/credenciales de practicante o ejecutivo nuevo
+1858,[Externo] Acceso a CONSULTAS PAGOS PENDIENTES LIQUIDAR,0,34,otorgar acceso a plataforma/unidad
+1868,"[Externo] Re: REYES MEZA, JUAN CLAUDIO Rut 10359974-1 1025600480",0,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"
+1912,Piso 4 pc módulo 1,1,38,configurar/habilitar sesión en PC
+1919,TEST DE APERCEPCION TEMATICA AGREGAR EN SONDA CM ALCANTARA,17,48,prestación/valor en Sonda
+1927,Pruebas de PC,1,0,comunicado/aviso automático o vacío
+1952,Solicitud Cambio De Fecha // Caja Sonda Agosto - 2026,17,51,corrección de caja (regla)
+1959,favor,0,12,gestión de correo/listas/firma
+1970,[Externo] DESBLOQUEO DE USUARIO,17,31,desbloqueo de usuario (regla)
+1971,[Externo] DESBLOQUEO ACCESO A SONDA,17,31,desbloqueo de usuario (regla)
+1972,[Externo] DESBLOQUEO A SONDA,17,31,desbloqueo de usuario (regla)
+1979,Cambio a sociedad Dra. María José Cabrera Rut: 15694209-1.,51,50,ingreso/incorporación/sociedad/labor de profesional
+1988,Solicitud acceso carpeta compartida Reportes Ambulatorios,34,32,acceso a carpeta compartida
+2007,INICIO SESION  YASNA NAVARRETE  COMPUTADOR PC PISO 2 CM SAN JORGE,1,38,configurar/habilitar sesión en PC
+2021,INGRESO A CARPETA DE PAQUETES,48,32,acceso a carpeta compartida
+2023,CUENTAS AMBULATORIAS - CAMBIO FECHA PRESTACIÓN,48,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"
+2026,Pruebas PC,1,0,comunicado/aviso automático o vacío
+2030,VALIDACION MAIL DE REQUERIMIENTOS PARA PROYECTO ANTICIPO,12,17,mejora o cambio en app interna (Sonda)
+2034,"TORRES ARAYA, ALANNA Rut 29359121-0 FH 25/06/2026 EP 1025689845",51,0,comunicado/aviso automático o vacío
+2050,TECLADO TELETRABAJO CLAUDIA RIVERO,0,6,"periférico (adaptador, teclado)"
+2056,BAJA CUENTAS JAVIERA TORRES RUT 19699710-5 CM EL ALBA,51,33,baja de cuentas
+2067,HABILITAR  PC QUITO VANESSA CASANOVA,1,38,configurar/habilitar sesión en PC
+2097,Solicitud // Cambio De Fecha Caja Sonda Septiembre - 2026,17,51,corrección de caja (regla)
+2150,CAMARA PC TELETRABAJO,0,8,cámara/altavoz = videoconferencia
+2161,"DELGADO BARRIENTOS, PATRICIO        Rut 8895971-K         1026739240",48,51,"corrección/gestión de cuenta (fechas, cargos, facturar)"

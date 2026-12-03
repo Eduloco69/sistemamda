@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import api from "../services/api";
-import useAuth from "../hooks/useAuth";
+import useAcceso from "../hooks/useAcceso";
 import "../styles/Tickets.css";
 
 export default function Tickets() {
   const navigate = useNavigate();
-  const { hasPermission } = useAuth();
+  const { modo } = useAcceso();
 
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,17 +27,8 @@ export default function Tickets() {
     fechaHasta: "",
   });
 
-  const esAdmin = hasPermission("CREAR_TICKETS_ADMIN");
-  const esTecnico = hasPermission("CREAR_TICKET_TEC");
-  const esUsuario = hasPermission("CREAR_TICKETS");
-
-  const modo = esAdmin
-    ? "admin"
-    : esTecnico
-      ? "tecnico"
-      : esUsuario
-        ? "usuario"
-        : null; 
+  // Modo decidido por el backend (/auth/acceso/tickets): admin | tecnico | usuario
+  const esAdmin = modo === "admin";
 
   async function fetchTickets(filtrosActuales = filters, paginaActual = pagina) {
     try {

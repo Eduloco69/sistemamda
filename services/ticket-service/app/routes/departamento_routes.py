@@ -1,5 +1,5 @@
 from flask import Blueprint
-from shared.app.auth.middleware import auth_required
+from app.utils.auth import auth_required
 from app.controllers.departamento_controller import *
 
 departamento_bp = Blueprint("departamento", __name__)

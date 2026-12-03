@@ -1,3 +1,6 @@
+from app.utils.logger import setup_logging
+setup_logging()
+
 from app import create_app, socketio
 
 from app.routes.message_routes import message_bp

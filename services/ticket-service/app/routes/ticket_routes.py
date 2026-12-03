@@ -1,6 +1,6 @@
 from flask import Blueprint, request
 from app.controllers.ticket_controller import *
-from shared.app.auth.middleware import auth_required
+from app.utils.auth import auth_required
 
 ticket_bp = Blueprint("ticket", __name__)
 

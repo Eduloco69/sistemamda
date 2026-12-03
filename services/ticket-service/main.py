@@ -1,3 +1,6 @@
+from app.utils.logger import setup_logging
+setup_logging()
+
 from flask import Flask
 from app.routes.ticket_routes import ticket_bp
 from app.routes.empresa_routes import empresa_bp

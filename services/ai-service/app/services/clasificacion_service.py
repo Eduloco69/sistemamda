@@ -1,27 +1,10 @@
 import logging
-import threading
 
 from flask import current_app
 
-from app.models.clasificador import NO_CORRESPONDE_ID, Clasificador
+from app.models.clasificador import NO_CORRESPONDE_ID, obtener_clasificador
 
 logger = logging.getLogger(__name__)
-
-_clasificador = None
-_lock = threading.Lock()
-
-
-def _obtener_clasificador():
-    global _clasificador
-
-    if _clasificador is None:
-        with _lock:
-            if _clasificador is None:
-                ruta = current_app.config["MODEL_PATH"]
-                _clasificador = Clasificador(ruta)
-                logger.info("Modelo cargado: versión %s (%s)", _clasificador.version, ruta)
-
-    return _clasificador
 
 
 def clasificar_service(data):
@@ -54,7 +37,7 @@ def clasificar_service(data):
     top = max(1, min(top, cfg["TOP_MAX"]))
 
     try:
-        clasificador = _obtener_clasificador()
+        clasificador = obtener_clasificador()
         # Se piden top+1 para poder omitir "NO CORRESPONDE" de las alternativas
         resultados = clasificador.predecir(titulo, descripcion, top=top + 1)
     except FileNotFoundError:
@@ -91,7 +74,7 @@ def clasificar_service(data):
 
 def estado_service():
     try:
-        c = _obtener_clasificador()
+        c = obtener_clasificador()
         return {
             "estado": "ok",
             "modeloVersion": c.version,

@@ -1,6 +1,6 @@
 from flask import Blueprint
 from app.controllers.categoria_controller import *
-from shared.app.auth.middleware import auth_required
+from app.utils.auth import auth_required
 
 categoria_bp = Blueprint("categoria", __name__)
 

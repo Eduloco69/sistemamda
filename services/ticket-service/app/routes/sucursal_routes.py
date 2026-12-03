@@ -1,5 +1,5 @@
 from flask import Blueprint
-from shared.app.auth.middleware import auth_required
+from app.utils.auth import auth_required
 from app.controllers.sucursal_controller import *
 
 sucursal_bp = Blueprint("sucursal",__name__)

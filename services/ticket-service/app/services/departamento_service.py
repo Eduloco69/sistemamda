@@ -1,31 +1,27 @@
+from app.utils.audit import registrar_log
 from app.utils.catalogos import (
     actualizar_registro,
     bit_o_mantener,
-    error_respuesta,
     insertar_registro,
-    validar_texto,
-    entero_positivo
 )
-from app.utils.db import db_cursor
-
-T_DEPARTAMENTO = "[MesaDeAyuda].[dbo].[departamento]"
-T_SUCURSAL = "[MesaDeAyuda].[dbo].[sucursal]"
-T_DEPTO_SUCURSAL = "[MesaDeAyuda].[dbo].[departamentoSucursal]"
+from app.utils.constantes import T_DEPARTAMENTO, T_DEPTO_SUCURSAL, T_SUCURSAL
+from app.utils.db import db_cursor, filas_a_dicts
+from app.utils.respuestas import error_catalogo
+from app.utils.validaciones import entero_positivo, validar_texto
 
 
 def ver_departamentos_service():
     try:
         with db_cursor() as cursor:
             cursor.execute(f'SELECT * FROM {T_DEPARTAMENTO}')
-            columns = [col[0] for col in cursor.description]
-            departamentos = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            departamentos = filas_a_dicts(cursor)
 
         return {
             'Mensaje': 'Departamentos obtenidad correctamente',
             'Departamentos': departamentos
         }, 200
     except Exception as e:
-        return error_respuesta('Error obteniendo datos', e)
+        return error_catalogo('Error obteniendo datos', e)
 
 
 def crear_departamento_service(data, user_id=None):
@@ -55,8 +51,8 @@ def crear_departamento_service(data, user_id=None):
             'departamentoId': nuevo_id
         }, 200
     except Exception as e:
-        return error_respuesta('Error creando departamento', e, accion='DEPARTAMENTO_CREAR',
-                               user_id=user_id, entidad='departamento')
+        return error_catalogo('Error creando departamento', e, accion='DEPARTAMENTO_CREAR',
+                              user_id=user_id, entidad='departamento')
 
 
 def editar_departamento_service(departamento_id, data, user_id=None):
@@ -89,8 +85,8 @@ def editar_departamento_service(departamento_id, data, user_id=None):
         return {'Mensaje': 'Registro modificado con exito'}, 200
 
     except Exception as e:
-        return error_respuesta('Error modificando registro', e, accion='DEPARTAMENTO_EDITAR',
-                               user_id=user_id, entidad='departamento', entidad_id=departamento_id)
+        return error_catalogo('Error modificando registro', e, accion='DEPARTAMENTO_EDITAR',
+                              user_id=user_id, entidad='departamento', entidad_id=departamento_id)
 
 def ver_sucursales_departamento_service(departamento_id):
     departamento_id, error = entero_positivo(departamento_id, 'El departamento')
@@ -117,15 +113,14 @@ def ver_sucursales_departamento_service(departamento_id):
                 ''',
                 (departamento_id,)
             )
-            columns = [col[0] for col in cursor.description]
-            sucursales = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            sucursales = filas_a_dicts(cursor)
 
         return {
             'Mensaje': 'Sucursales obtenidas correctamente',
             'Sucursales': sucursales
         }, 200
     except Exception as e:
-        return error_respuesta('Error obteniendo sucursales del departamento', e)
+        return error_catalogo('Error obteniendo sucursales del departamento', e)
 
 
 def vincular_sucursal_departamento_service(departamento_id, data, user_id=None):
@@ -182,9 +177,9 @@ def vincular_sucursal_departamento_service(departamento_id, data, user_id=None):
             'DeptoSucurId': nuevo_id
         }, 200
     except Exception as e:
-        return error_respuesta('Error vinculando sucursal', e,
-                               accion='DEPARTAMENTO_SUCURSAL_VINCULAR',
-                               user_id=user_id, entidad='departamentoSucursal')
+        return error_catalogo('Error vinculando sucursal', e,
+                              accion='DEPARTAMENTO_SUCURSAL_VINCULAR',
+                              user_id=user_id, entidad='departamentoSucursal')
 
 
 def desvincular_sucursal_departamento_service(departamento_id, sucursal_id, user_id=None):
@@ -206,9 +201,15 @@ def desvincular_sucursal_departamento_service(departamento_id, sucursal_id, user
             if cursor.rowcount == 0:
                 return {'Mensaje': 'La sucursal no está vinculada a este departamento'}, 404
 
+            registrar_log(
+                cursor, 'CATALOGO', 'DEPARTAMENTO_SUCURSAL_DESVINCULAR',
+                usuario_id=user_id, entidad='departamentoSucursal', entidad_id=departamento_id,
+                datos_anteriores={'departamentoId': departamento_id, 'sucursalId': sucursal_id},
+            )
+
         return {'Mensaje': 'Sucursal desvinculada con exito'}, 200
     except Exception as e:
-        return error_respuesta('Error desvinculando sucursal', e,
-                               accion='DEPARTAMENTO_SUCURSAL_DESVINCULAR',
-                               user_id=user_id, entidad='departamentoSucursal',
-                               entidad_id=departamento_id)
+        return error_catalogo('Error desvinculando sucursal', e,
+                              accion='DEPARTAMENTO_SUCURSAL_DESVINCULAR',
+                              user_id=user_id, entidad='departamentoSucursal',
+                              entidad_id=departamento_id)

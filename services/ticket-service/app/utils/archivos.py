@@ -1,3 +1,5 @@
+"""Adjuntos de tickets: subida/descarga por FTP y registro en la tabla adjunto.
+(guardar_adjunto también está copiado en message-service/app/utils/archivos.py.)"""
 import logging
 import os
 from ftplib import FTP

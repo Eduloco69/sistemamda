@@ -1,44 +1,21 @@
 import logging
 import math
-import os
-from datetime import datetime
-from io import BytesIO
 
-import requests
-from flask import Response, send_file
-from openpyxl import Workbook
-from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.utils import get_column_letter
+from flask import send_file
 
 from app.utils.archivos import guardar_adjunto, obtener_adjunto
 from app.utils.audit import registrar_log, registrar_log_aparte
-from app.utils.crear_ticket import (
-    MAX_TITULO,
-    build_payload,
-    generate_ticket_number,
-    insert_initial_message,
-    insert_ticket,
-    resolve_solicitante_for_payload,
-    update_ticket_number,
-    validate_ticket_data,
-)
-from app.utils.db import db_cursor
-from app.utils.fecha_hora import formatear_fechas
-from app.utils.historial import describir_evento, registrar_historial
-from app.utils.permisos import resolve_creation_mode
-from app.utils.solicitante import find_solicitante_by_email, find_usuario_by_email
-from app.utils.ubicacion import (
-    UbicacionError,
-    normalizar_ubicacion_ticket,
-    ubicacion_para_externo,
-    ubicacion_para_usuario,
-)
-from app.utils.ticket_helpers import (
+from app.utils.catalogos import actualizar_registro, bit_o_mantener, insertar_registro
+from app.utils.constantes import (
     ESTADO_ASIGNADO,
+    ESTADO_CERRADO,
+    ESTADO_RESUELTO,
     ESTADOS_BLOQUEADOS_AQUI,
     ESTADOS_ID_A_NOMBRE,
-    ESTADOS_NOMBRE_A_ID,
+    ESTADOS_NO_MODIFICABLES,
     ESTADOS_SIN_ASIGNACION,
+    MSG_SIN_PERMISO_ESTADO,
+    PERMISO_MODIFICAR_TICKET,
     TRANSICIONES_ESTADO,
     T_ADJUNTO,
     T_CATEGORIA,
@@ -52,273 +29,85 @@ from app.utils.ticket_helpers import (
     T_TICKET,
     T_TIPO_TICKET,
     T_USUARIO,
-    _COLUMNAS_XLSX,
-    _MSG_SIN_PERMISO_ESTADO,
-    _SQL_FECHA_RESUELTO,
-    _SQL_VENCIDO,
-    _a_bit,
-    _buscar_en_v_solicitantes,
-    _construir_filtros_tickets,
-    _denegado,
-    _enviar_mail_creacion,
-    _error,
-    _es_staff,
-    _escribir_celda,
-    _estado_y_creador,
-    _estados_ticket,
-    _iso,
-    _mail_executor,
-    _manejar_derivado,
-    _manejar_resuelto,
-    _nombre_empresa,
-    _nombre_sql,
-    _nombre_usuario,
-    _puede_cambiar_a,
-    _puede_ver,
-    _tiene_permiso_derivaciones,
-    _tocar_ticket,
-    _validar_derivaciones_pendientes,
-    _validar_tipo_ticket,
 )
-
-os.makedirs("/app/logs", exist_ok=True)
-
-logging.basicConfig(
-    filename="/app/logs/app.log",
-    level=logging.DEBUG,
-    format="%(asctime)s - %(levelname)s - %(message)s",
-    force=True
+from app.utils.consultas import (
+    buscar_en_v_solicitantes,
+    datos_edicion_ticket,
+    estado_y_creador,
+    insertar_encuesta,
+    nombre_catalogo,
+    nombre_empresa,
+    nombre_usuario,
+    texto_ubicacion,
+    tocar_ticket,
+    validar_catalogos_modificacion,
 )
+from app.utils.correos import (
+    armar_payload_cambio_estado,
+    encolar_mail_cambio_estado,
+    enviar_mail_creacion,
+)
+from app.utils.crear_ticket import (
+    MAX_TITULO,
+    build_payload,
+    generate_ticket_number,
+    insert_initial_message,
+    insert_ticket,
+    resolve_solicitante_for_payload,
+    update_ticket_number,
+    validate_ticket_data,
+)
+from app.utils.db import db_cursor, fila_a_dict, filas_a_dicts, nombre_sql
+from app.utils.estados import MANEJADORES_ESTADO, MANEJADORES_TRANSICION, estados_ticket
+from app.utils.excel import cerrar_hoja, crear_hoja, escribir_celda, respuesta_xlsx
+from app.utils.fecha_hora import a_iso, formatear_fechas
+from app.utils.filtros import (
+    SQL_FECHA_RESUELTO,
+    SQL_VENCIDO,
+    construir_filtros_lista,
+    construir_filtros_tickets,
+)
+from app.utils.historial import describir_evento, registrar_historial
+from app.utils.permisos import (
+    es_staff,
+    puede_cambiar_a,
+    puede_ver,
+    resolve_creation_mode,
+    tiene_permiso_derivaciones,
+)
+from app.utils.respuestas import error_catalogo, error_respuesta, registrar_denegado
+from app.utils.solicitante import find_solicitante_by_email, find_usuario_by_email
+from app.utils.ubicacion import (
+    UbicacionError,
+    normalizar_ubicacion_ticket,
+    ubicacion_para_externo,
+    ubicacion_para_usuario,
+)
+from app.utils.validaciones import a_bit, a_entero, validar_encuesta, validar_tipo_ticket
 
 logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 12
-
 LIMITE_EXPORTACION = 5000
-MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
-ESTADO_ANULADO = 2
-ESTADO_RESUELTO = 6
-ESTADO_CERRADO = 8
+COLUMNAS_XLSX = [
+    ('N° Ticket', 14), ('Título', 40), ('Fecha creación', 18),
+    ('Última actualización', 20), ('Estado', 16), ('Prioridad', 12),
+    ('Tipo', 18), ('Categoría', 20), ('Subcategoría', 22),
+    ('Asignado a', 26), ('Solicitante', 26),
+    ('Último cambio', 60), ('Fecha último cambio', 20),
+]
 
-# Un ticket anulado o cerrado ya no admite modificaciones
-ESTADOS_NO_MODIFICABLES = (ESTADO_ANULADO, ESTADO_CERRADO)
-
-PERMISO_MODIFICAR_TICKET = 'MODIFICAR_TICKET'
-# Mismo criterio que al crear: los tipos/categorías marcados adminflg son solo para admin
-PERMISO_ELEGIR_ADMINFLG = 'CREAR_TICKETS_ADMIN'
-
-T_SUCURSAL = '[MesaDeAyuda].[dbo].[sucursal]'
-T_COMUNAS = '[MesaDeAyuda].[dbo].[comunas]'
-
-T_ENCUESTA = '[MesaDeAyuda].[dbo].[ticketEncuesta]'
-LIMITE_MENSAJE_ENCUESTA = 300
-
-MAIL_SERVICE_URL = os.environ.get('NOTIFICATION_SERVICE')
-MAIL_CAMBIO_ESTADO_URL = f"{MAIL_SERVICE_URL}/mail/cambio-estado"
-MAIL_TIMEOUT_SEGUNDOS = 10
-
-MANEJADORES_ESTADO = {
-    5: _manejar_derivado,
-    6: _manejar_resuelto,
-}
-
-MANEJADORES_TRANSICION = {
-    (5, 4): _validar_derivaciones_pendientes,
-}
-
-def _primer_valor(datos, *claves):
-    for clave in claves:
-        valor = datos.get(clave)
-        if valor:
-            return str(valor).strip()
-    return None
-
-
-def _armar_payload_cambio_estado(cursor, ticket_id, estado_anterior_id,
-                                 estado_nuevo_id, observacion=None):
-    cursor.execute(
-        f"SELECT NroTicket, tituloTicket FROM {T_TICKET} WHERE ticketId = ?",
-        (ticket_id,),
-    )
-    ticket = cursor.fetchone()
-    if not ticket:
-        logger.warning("Correo omitido: ticket %s no encontrado", ticket_id)
-        return None
-
-    cursor.execute(
-        """
-        SELECT *
-        FROM [MesaDeAyuda].[dbo].[v_detalle_tickets]
-        WHERE ticketId = ?
-        """,
-        (ticket_id,),
-    )
-    columnas = [c[0] for c in cursor.description]
-    detalle = cursor.fetchone()
-    if not detalle:
-        logger.warning("Correo omitido: ticket %s sin detalle en la vista", ticket_id)
-        return None
-
-    detalle_dict = dict(zip(columnas, detalle))
-    usuario_solicitud = detalle[14]
-    tipo_usuario = detalle[15]
-
-    solicitante = _buscar_en_v_solicitantes(cursor, usuario_solicitud, tipo_usuario) or {}
-
-    correo = _primer_valor(solicitante, 'userMail', 'correo', 'email', 'mail')
-    if not correo:
-        logger.warning(
-            "Correo omitido: ticket %s sin correo del solicitante (claves: %s)",
-            ticket_id, list(solicitante.keys()),
-        )
-        return None
-
-    nombre = (
-        detalle_dict.get('usuarioSolicitante')
-        or _primer_valor(solicitante, 'nombre', 'Nombre', 'userNom')
-        or ''
-    )
-
-    payload = {
-        'nombre_usuario': nombre,
-        'correo': correo,
-        'ticket_id': ticket_id,
-        'nro_ticket': ticket[0],
-        'titulo_ticket': ticket[1],
-        'estado_anterior_id': estado_anterior_id,
-        'estado_nuevo_id': estado_nuevo_id,
-        'fecha_cambio': datetime.now().strftime('%d-%m-%Y %H:%M'),
-    }
-
-    if estado_nuevo_id == ESTADO_RESUELTO:
-        observacion = observacion.strip() if isinstance(observacion, str) else None
-        if observacion:
-            payload['observacion'] = observacion
-
-    return payload
-
-
-def _enviar_mail_cambio_estado(payload):
-    try:
-        respuesta = requests.post(
-            MAIL_CAMBIO_ESTADO_URL, json=payload, timeout=MAIL_TIMEOUT_SEGUNDOS
-        )
-        respuesta.raise_for_status()
-        logger.info("Correo de cambio de estado enviado (ticket %s)", payload.get('ticket_id'))
-        return True
-    except Exception as e:
-        logger.error(
-            "No se pudo enviar el correo de cambio de estado (ticket %s): %s",
-            payload.get('ticket_id'), e, exc_info=e,
-        )
-        return False
-
-
-def _encolar_mail_cambio_estado(payload):
-    if not payload:
-        logger.warning("No se encoló correo de cambio de estado: payload vacío")
-        return False
-    _mail_executor.submit(_enviar_mail_cambio_estado, payload)
-    return True
-
-def _validar_encuesta(data):
-    """Devuelve (calificacion, mensaje, error)."""
-    bruto = data.get('calificacion')
-
-    if bruto is None or isinstance(bruto, bool):
-        return None, None, 'Debe responder la encuesta de satisfacción (calificación de 1 a 5)'
-
-    try:
-        calificacion = int(str(bruto).strip())
-    except (TypeError, ValueError):
-        return None, None, 'La calificación debe ser un número entero entre 1 y 5'
-
-    if not 1 <= calificacion <= 5:
-        return None, None, 'La calificación debe ser un número entero entre 1 y 5'
-
-    mensaje = data.get('mensaje')
-    mensaje = mensaje.strip() if isinstance(mensaje, str) else None
-
-    if mensaje and len(mensaje) > LIMITE_MENSAJE_ENCUESTA:
-        return None, None, (
-            f'El comentario no puede superar los {LIMITE_MENSAJE_ENCUESTA} caracteres'
-        )
-
-    return calificacion, (mensaje or None), None
-
-
-def _insertar_encuesta(cursor, ticket_id, calificacion, mensaje):
-    cursor.execute(
-        f"""INSERT INTO {T_ENCUESTA} (ticketId, calificacion, mensaje, fechaEncuesta)
-            OUTPUT INSERTED.encuestaId
-            VALUES (?, ?, ?, GETDATE())""",
-        (ticket_id, calificacion, mensaje),
-    )
-    return cursor.fetchone()[0]
 
 def ver_tickets_service(userId, permisos, request):
     args = request.args
-
-    estado = args.get("estado")
-    asignado = args.get("asignado")
-    categoria = args.get("categoria")
-    subcategoria = args.get("subcategoria")
-    prioridad = args.get("prioridad")
-    nro_ticket = args.get("nroTicket")
-    fecha_desde = args.get("fechaDesde")
-    fecha_hasta = args.get("fechaHasta")
 
     try:
         pagina = max(1, int(args.get("pagina", 1)))
     except ValueError:
         pagina = 1
 
-    where = []
-    params = []
-
-    if estado:
-        where.append("estadoTicketId = ?")
-        params.append(estado)
-    else:
-        where.append("estadoTicketId not in (2,6,8)")
-
-    if asignado:
-        where.append("usuarioAsignado LIKE CONCAT(?, '%')")
-        params.append(asignado)
-
-    if prioridad:
-        where.append("prioridadTicket = ?")
-        params.append(prioridad)
-
-    if categoria:
-        where.append("categoriaId = ?")
-        params.append(categoria)
-
-    if subcategoria:
-        where.append("subCatId = ?")
-        params.append(subcategoria)
-
-    if nro_ticket:
-        where.append("NroTicket LIKE ?")
-        params.append(f"%{nro_ticket}%")
-
-    if fecha_desde:
-        where.append("fechaCreacionTicket >= ?")
-        params.append(fecha_desde)
-
-    if fecha_hasta:
-        if len(fecha_hasta) == 10:
-            where.append("fechaCreacionTicket < DATEADD(DAY, 1, CAST(? AS date))")
-        else:
-            where.append("fechaCreacionTicket <= ?")
-        params.append(fecha_hasta)
-
-    if 'VER_TICKETS_TODOS' not in permisos:
-        where.append("usuarioSolicitudTicket = ?")
-        params.append(userId)
-
-    where_clause = "WHERE " + " AND ".join(where)
+    where_clause, params = construir_filtros_lista(args, userId, permisos)
 
     sql_total = f"""SELECT COUNT(*) as total
                     FROM [MesaDeAyuda].[dbo].[v_lista_tickets]
@@ -337,8 +126,7 @@ def ver_tickets_service(userId, permisos, request):
             total_tickets = int(cursor.fetchone()[0])
 
             cursor.execute(sql_tickets, params + [(pagina - 1) * PAGE_SIZE])
-            columns = [column[0] for column in cursor.description]
-            tickets = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            tickets = filas_a_dicts(cursor)
 
         return {
             'Mensaje': 'Tickets obtenidos correctamente',
@@ -348,7 +136,7 @@ def ver_tickets_service(userId, permisos, request):
         }, 200
 
     except Exception as e:
-        return _error('Error al obtener los tickets', e)
+        return error_respuesta('Error al obtener los tickets', e)
 
 
 def ver_dashboard_service():
@@ -394,17 +182,22 @@ def ver_dashboard_service():
         }, 200
 
     except Exception as e:
-        return _error('Error obteniendo datos', e)
+        return error_respuesta('Error obteniendo datos', e)
 
 def crear_tickets_service(user_id, permisos, data, files):
     validacion = validate_ticket_data(data)
     if not validacion["valido"]:
         return {"Mensaje": "Datos faltantes", "Error": validacion["errores"]}, 406
 
+    origen = (data.get("origen") or "").strip().upper() or None
+
     try:
-        mode = resolve_creation_mode(permisos)
+        mode = resolve_creation_mode(permisos, origen)
     except Exception:
-        _denegado('TICKET_CREAR', user_id, None, 'Sin permisos de creación de tickets')
+        registrar_denegado(
+            'TICKET_CREAR', user_id, None,
+            'Sin permiso VER_CHATBOT' if origen else 'Sin permisos de creación de tickets',
+        )
         return {"Mensaje": "Usuario sin privilegios para crear tickets"}, 403
 
     try:
@@ -424,7 +217,7 @@ def crear_tickets_service(user_id, permisos, data, files):
                 registrar_historial(
                     cursor, ticket_id, 'ASIGNACION', user_id,
                     valor_anterior='Sin asignar',
-                    valor_nuevo=_nombre_usuario(cursor, asignado_id) or 'Usuario desconocido',
+                    valor_nuevo=nombre_usuario(cursor, asignado_id) or 'Usuario desconocido',
                 )
 
             adjuntos = guardar_adjunto(cursor, ticket_id, mensaje_id, user_id, files)
@@ -435,6 +228,10 @@ def crear_tickets_service(user_id, permisos, data, files):
                 datos_nuevos={
                     'nroTicket': nro_ticket,
                     'modo': mode,
+                    'origen': origen or 'FORMULARIO',
+                    # Para medir el clasificador: qué sugirió la IA y qué eligió el usuario
+                    'iaSubcatSugerida': data.get('iaSubcatSugerida') or None,
+                    'subcategoria': payload.get('subcategoriaTicket'),
                     'estado': payload["estadoTicket"],
                     'asignado': asignado_id,
                     'solicitanteUsuario': payload.get("usuarioSolicitudTicket"),
@@ -451,7 +248,7 @@ def crear_tickets_service(user_id, permisos, data, files):
         return {"Mensaje": "Datos faltantes", "Error": [str(e)]}, 406
 
     except Exception as e:
-        return _error("Error creando Ticket", e, accion='TICKET_CREAR', user_id=user_id)
+        return error_respuesta("Error creando Ticket", e, accion='TICKET_CREAR', user_id=user_id)
 
     logger.info("Ticket %s creado correctamente", nro_ticket)
 
@@ -459,7 +256,7 @@ def crear_tickets_service(user_id, permisos, data, files):
         "Mensaje": "Ticket creado correctamente",
         "ticketId": ticket_id,
         "NroTicket": nro_ticket,
-        "responseMail": _enviar_mail_creacion(ticket_id)
+        "responseMail": enviar_mail_creacion(ticket_id)
     }, 200
 
 
@@ -474,20 +271,19 @@ def ver_detalle_ticket_service(ticket_id, user_id, permisos):
                 """,
                 (ticket_id,),
             )
-            data = cursor.fetchone()
+            data = fila_a_dict(cursor, cursor.fetchone())
 
             if data is None:
                 return {'Mensaje': 'No se ha encontrado el Ticket'}, 404
 
-            usuario_solicitud = data[15]
-            tipo_usuario = data[16]
-            usuario_asignado = data[18]
+            usuario_solicitud = data['usuarioSolicitudTicket']
+            tipo_usuario = data['TipoUsuarioSolicitante']
+            usuario_asignado = data['usuarioTicketAsignado']
 
-            if not _puede_ver(permisos, user_id, usuario_solicitud, tipo_usuario):
+            if not puede_ver(permisos, user_id, usuario_solicitud, tipo_usuario):
                 return {'Mensaje': 'Sin permisos'}, 403
 
-            columns = [col[0] for col in cursor.description]
-            ticket = formatear_fechas(dict(zip(columns, data)))
+            ticket = formatear_fechas(data)
 
             cursor.execute(
                 """
@@ -497,22 +293,19 @@ def ver_detalle_ticket_service(ticket_id, user_id, permisos):
                 """,
                 (ticket_id,),
             )
-            columns = [col[0] for col in cursor.description]
-            derivaciones = formatear_fechas(
-                [dict(zip(columns, d)) for d in cursor.fetchall()]
-            )
+            derivaciones = formatear_fechas(filas_a_dicts(cursor))
 
-            solicitante = _buscar_en_v_solicitantes(cursor, usuario_solicitud, tipo_usuario)
+            solicitante = buscar_en_v_solicitantes(cursor, usuario_solicitud, tipo_usuario)
 
             asignado = None
             if usuario_asignado is not None:
-                asignado = _buscar_en_v_solicitantes(cursor, usuario_asignado, 'Interno')
+                asignado = buscar_en_v_solicitantes(cursor, usuario_asignado, 'Interno')
 
-            estados, _ = _estados_ticket(cursor, ticket_id, user_id, permisos)
+            estados, _ = estados_ticket(cursor, ticket_id, user_id, permisos)
 
             edicion = None
             if PERMISO_MODIFICAR_TICKET in (permisos or []):
-                edicion = _datos_edicion_ticket(cursor, ticket_id)
+                edicion = datos_edicion_ticket(cursor, ticket_id)
 
         return {
             'Mensaje': 'Ticket obtenido correctamente',
@@ -525,7 +318,7 @@ def ver_detalle_ticket_service(ticket_id, user_id, permisos):
         }, 200
 
     except Exception as e:
-        return _error('Error obteniendo datos', e)
+        return error_respuesta('Error obteniendo datos', e)
 
 
 def ver_tecnicos():
@@ -539,15 +332,14 @@ def ver_tecnicos():
     try:
         with db_cursor() as cursor:
             cursor.execute(sql)
-            columns = [col[0] for col in cursor.description]
-            tecnicos = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            tecnicos = filas_a_dicts(cursor)
 
         return {
             'Mensaje': 'Tecnicos obtenidos correctamente',
             'Tecnicos': tecnicos
         }, 200
     except Exception as e:
-        return _error('Error obteniendo los datos', e)
+        return error_respuesta('Error obteniendo los datos', e)
 
 
 def solicitante_services(correo):
@@ -586,46 +378,40 @@ def solicitante_services(correo):
             }, 200
 
     except Exception as e:
-        return _error('Error buscando solicitante', e)
+        return error_respuesta('Error buscando solicitante', e)
 
 def obtener_tipo_ticket_service():
     try:
         with db_cursor() as cursor:
             cursor.execute(f"SELECT * FROM {T_TIPO_TICKET}")
-            columns = [col[0] for col in cursor.description]
-            tipos_ticket = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            tipos_ticket = filas_a_dicts(cursor)
 
         return {
             'Mensaje': 'Tipos de ticket obtenidos con exito',
             'TipoTicket': tipos_ticket
         }, 200
     except Exception as e:
-        return _error('Error obteniendo los datos', e)
+        return error_respuesta('Error obteniendo los datos', e)
 
 
 def crear_tipo_ticket_service(data, user_id=None):
     data = data or {}
 
-    tipo, color, error = _validar_tipo_ticket(data)
+    tipo, color, error = validar_tipo_ticket(data)
     if error:
         return {'Mensaje': error}, 406
 
-    adminflg = 1 if _a_bit(data.get('adminflg', 0)) else 0
-
     try:
         with db_cursor() as cursor:
-            cursor.execute(
-                f"""INSERT INTO {T_TIPO_TICKET} (tipoTicket, color, activo, adminflg)
-                    OUTPUT INSERTED.tipoTicketId
-                    VALUES (?, ?, 1, ?)""",
-                (tipo, color, adminflg),
-            )
-            nuevo_id = cursor.fetchone()[0]
-
-            registrar_log(
-                cursor, 'CATALOGO', 'TIPO_TICKET_CREAR',
-                usuario_id=user_id, entidad='tipoTicket', entidad_id=nuevo_id,
-                datos_nuevos={'tipoTicket': tipo, 'color': color, 'adminflg': adminflg},
+            nuevo_id = insertar_registro(
+                cursor, T_TIPO_TICKET, 'tipoTicketId',
+                {
+                    'tipoTicket': tipo,
+                    'color': color,
+                    'activo': 1,
+                    'adminflg': a_bit(data.get('adminflg', 0)),
+                },
+                entidad='tipoTicket', accion='TIPO_TICKET_CREAR', user_id=user_id,
             )
 
         return {
@@ -633,58 +419,39 @@ def crear_tipo_ticket_service(data, user_id=None):
             'TipoTicketId': nuevo_id
         }, 200
     except Exception as e:
-        return _error('Error creando registro', e, modulo='CATALOGO',
-                      accion='TIPO_TICKET_CREAR', user_id=user_id, entidad='tipoTicket')
+        return error_catalogo('Error creando registro', e, accion='TIPO_TICKET_CREAR',
+                              user_id=user_id, entidad='tipoTicket')
 
 
 def editar_tipo_ticket_service(data, id, user_id=None):
     data = data or {}
 
-    tipo, color, error = _validar_tipo_ticket(data)
+    tipo, color, error = validar_tipo_ticket(data)
     if error:
         return {'Mensaje': error}, 406
 
     try:
         with db_cursor() as cursor:
-            cursor.execute(
-                f"SELECT tipoTicket, color, activo, adminflg FROM {T_TIPO_TICKET} "
-                "WHERE tipoTicketId = ?",
-                (id,),
-            )
-            previo = cursor.fetchone()
-            if not previo:
-                return {'Mensaje': 'Tipo de ticket no encontrado'}, 404
-
             # Si no se envían activo/adminflg se conservan los actuales
-            activo = 1 if (_a_bit(data['activo']) if 'activo' in data else previo[2]) else 0
-            adminflg = 1 if (_a_bit(data['adminflg']) if 'adminflg' in data else previo[3]) else 0
-
-            cursor.execute(
-                f"""UPDATE {T_TIPO_TICKET}
-                    SET tipoTicket = ?, color = ?, activo = ?, adminflg = ?
-                    WHERE tipoTicketId = ?""",
-                (tipo, color, activo, adminflg, id),
-            )
-
-            registrar_log(
-                cursor, 'CATALOGO', 'TIPO_TICKET_EDITAR',
-                usuario_id=user_id, entidad='tipoTicket', entidad_id=id,
-                datos_anteriores={
-                    'tipoTicket': previo[0], 'color': previo[1],
-                    'activo': previo[2], 'adminflg': previo[3],
+            encontrado = actualizar_registro(
+                cursor, T_TIPO_TICKET, 'tipoTicketId', id,
+                {
+                    'tipoTicket': tipo,
+                    'color': color,
+                    'activo': bit_o_mantener(data, 'activo'),
+                    'adminflg': bit_o_mantener(data, 'adminflg'),
                 },
-                datos_nuevos={
-                    'tipoTicket': tipo, 'color': color,
-                    'activo': activo, 'adminflg': adminflg,
-                },
+                entidad='tipoTicket', accion='TIPO_TICKET_EDITAR', user_id=user_id,
             )
+            if not encontrado:
+                return {'Mensaje': 'Tipo de ticket no encontrado'}, 404
 
         return {'Mensaje': 'Registro modificado con exito'}, 200
 
     except Exception as e:
-        return _error('Error modificando registro', e, modulo='CATALOGO',
-                      accion='TIPO_TICKET_EDITAR', user_id=user_id,
-                      entidad='tipoTicket', entidad_id=id)
+        return error_catalogo('Error modificando registro', e, accion='TIPO_TICKET_EDITAR',
+                              user_id=user_id, entidad='tipoTicket', entidad_id=id)
+
 
 def obtener_archivos_service(adjunto_id, user_id, permisos):
     try:
@@ -704,7 +471,7 @@ def obtener_archivos_service(adjunto_id, user_id, permisos):
             if not adjunto:
                 return {"Mensaje": "Archivo no encontrado"}, 404
 
-            if not _puede_ver(permisos, user_id, adjunto.usuarioSolicitudTicket):
+            if not puede_ver(permisos, user_id, adjunto.usuarioSolicitudTicket):
                 registrar_log(
                     cursor, 'TICKET', 'ADJUNTO_DESCARGAR',
                     usuario_id=user_id, entidad='adjunto', entidad_id=adjunto_id,
@@ -721,11 +488,11 @@ def obtener_archivos_service(adjunto_id, user_id, permisos):
         ), 200
 
     except Exception as e:
-        return _error("Error obteniendo archivo", e)
+        return error_respuesta("Error obteniendo archivo", e)
 
 def asignar_ticket_service(ticket_id, data, user_id, permisos):
-    if not _es_staff(permisos):
-        _denegado('TICKET_ASIGNAR', user_id, ticket_id, 'Sin permiso ASIGNAR_TICKETS')
+    if not es_staff(permisos):
+        registrar_denegado('TICKET_ASIGNAR', user_id, ticket_id, 'Sin permiso ASIGNAR_TICKETS')
         return {'Mensaje': 'Usuario sin privilegios para asignar tickets'}, 401
 
     data = data or {}
@@ -761,7 +528,7 @@ def asignar_ticket_service(ticket_id, data, user_id, permisos):
                                f'"{estado_actual_nombre}"'
                 }, 400
 
-            nombre_nuevo = _nombre_usuario(cursor, nuevo_tec, solo_activo=True)
+            nombre_nuevo = nombre_usuario(cursor, nuevo_tec, solo_activo=True)
             if nombre_nuevo is None:
                 return {'Mensaje': 'Técnico no encontrado o inactivo'}, 404
 
@@ -769,7 +536,7 @@ def asignar_ticket_service(ticket_id, data, user_id, permisos):
                 nombre_anterior = 'Sin asignar'
             else:
                 nombre_anterior = (
-                    _nombre_usuario(cursor, asignado_anterior_id) or 'Usuario desconocido'
+                    nombre_usuario(cursor, asignado_anterior_id) or 'Usuario desconocido'
                 )
 
             cursor.execute(
@@ -799,14 +566,14 @@ def asignar_ticket_service(ticket_id, data, user_id, permisos):
 
             if estado_actual_id != ESTADO_ASIGNADO:
                 try:
-                    payload_correo = _armar_payload_cambio_estado(
+                    payload_correo = armar_payload_cambio_estado(
                         cursor, ticket_id, estado_actual_id, ESTADO_ASIGNADO
                     )
                 except Exception as e:
                     logger.error("No se pudo armar el correo de asignación (ticket %s): %s",
                                  ticket_id, e, exc_info=e)
 
-        correo_encolado = _encolar_mail_cambio_estado(payload_correo)
+        correo_encolado = encolar_mail_cambio_estado(payload_correo)
 
         return {
             'Mensaje': 'Ticket Asignado',
@@ -816,16 +583,16 @@ def asignar_ticket_service(ticket_id, data, user_id, permisos):
         }, 200
 
     except Exception as e:
-        return _error('Error asignando ticket', e, 500,
+        return error_respuesta('Error asignando ticket', e, 500,
                       accion='TICKET_ASIGNAR', user_id=user_id, entidad_id=ticket_id)
 
 
 def estados_ticket_service(ticket_id, user_id, permisos):
     try:
         with db_cursor() as cursor:
-            return _estados_ticket(cursor, ticket_id, user_id, permisos)
+            return estados_ticket(cursor, ticket_id, user_id, permisos)
     except Exception as e:
-        return _error('Error obteniendo datos', e, 500)
+        return error_respuesta('Error obteniendo datos', e, 500)
 
 
 def gestionar_ticket_service(ticket_id, data, user_id, permisos, files=None):
@@ -853,7 +620,7 @@ def gestionar_ticket_service(ticket_id, data, user_id, permisos, files=None):
 
     try:
         with db_cursor() as cursor:
-            fila = _estado_y_creador(cursor, ticket_id)
+            fila = estado_y_creador(cursor, ticket_id)
 
             if fila is None:
                 return {'Mensaje': 'Ticket no encontrado'}, 404
@@ -865,8 +632,8 @@ def gestionar_ticket_service(ticket_id, data, user_id, permisos, files=None):
                     'Mensaje': f'Estado actual con ID {estado_actual_id} no reconocido'
                 }, 500
 
-            if not _puede_cambiar_a(
-                nuevo_estado_id, _es_staff(permisos), usuario_creador_id == user_id
+            if not puede_cambiar_a(
+                nuevo_estado_id, es_staff(permisos), usuario_creador_id == user_id
             ):
                 registrar_log(
                     cursor, 'TICKET', 'TICKET_ESTADO',
@@ -875,7 +642,7 @@ def gestionar_ticket_service(ticket_id, data, user_id, permisos, files=None):
                     mensaje_error=f'Sin privilegios para pasar a {ESTADOS_ID_A_NOMBRE[nuevo_estado_id]}',
                 )
                 return {
-                    'Mensaje': _MSG_SIN_PERMISO_ESTADO.get(
+                    'Mensaje': MSG_SIN_PERMISO_ESTADO.get(
                         nuevo_estado_id, 'Usuario sin privilegios para gestionar tickets'
                     )
                 }, 401
@@ -889,7 +656,7 @@ def gestionar_ticket_service(ticket_id, data, user_id, permisos, files=None):
             # Cierre manual: la encuesta de satisfacción es obligatoria
             calificacion = mensaje_encuesta = None
             if nuevo_estado_id == ESTADO_CERRADO:
-                calificacion, mensaje_encuesta, error_encuesta = _validar_encuesta(data)
+                calificacion, mensaje_encuesta, error_encuesta = validar_encuesta(data)
                 if error_encuesta:
                     return {'Mensaje': error_encuesta}, 400
 
@@ -926,7 +693,7 @@ def gestionar_ticket_service(ticket_id, data, user_id, permisos, files=None):
             )
 
             if nuevo_estado_id == ESTADO_CERRADO:
-                encuesta_id = _insertar_encuesta(
+                encuesta_id = insertar_encuesta(
                     cursor, ticket_id, calificacion, mensaje_encuesta
                 )
                 registrar_log(
@@ -942,7 +709,7 @@ def gestionar_ticket_service(ticket_id, data, user_id, permisos, files=None):
             # La observación solo viaja cuando el ticket pasa a Resuelto
             observacion = data.get('observacion') if nuevo_estado_id == ESTADO_RESUELTO else None
             try:
-                payload_correo = _armar_payload_cambio_estado(
+                payload_correo = armar_payload_cambio_estado(
                     cursor, ticket_id, estado_actual_id, nuevo_estado_id, observacion
                 )
             except Exception as e:
@@ -950,7 +717,7 @@ def gestionar_ticket_service(ticket_id, data, user_id, permisos, files=None):
                              ticket_id, e, exc_info=e)
 
         # Se envía después del commit para no notificar cambios que se pudieran revertir
-        correo_encolado = _encolar_mail_cambio_estado(payload_correo)
+        correo_encolado = encolar_mail_cambio_estado(payload_correo)
 
         return {
             'Mensaje': 'Ticket actualizado correctamente',
@@ -960,109 +727,12 @@ def gestionar_ticket_service(ticket_id, data, user_id, permisos, files=None):
         }, 200
 
     except Exception as e:
-        return _error('Error gestionando ticket', e, 500,
+        return error_respuesta('Error gestionando ticket', e, 500,
                       accion='TICKET_ESTADO', user_id=user_id, entidad_id=ticket_id)
-
-def _datos_edicion_ticket(cursor, ticket_id):
-    cursor.execute(
-        f"""
-        SELECT t.tipoTicket, t.prioridadTicket, t.subcategoriaTicket, sc.categoriaId,
-               t.ubicacionTicket, su.sucursal AS sucursalNombre, t.direccion, t.comuna,
-               t.usuarioSolicitudTicket,
-               COALESCE(us.userMail, so.correo) AS solicitanteCorreo
-        FROM {T_TICKET} t
-        LEFT JOIN {T_SUBCATEGORIA} sc ON sc.subCatId = t.subcategoriaTicket
-        LEFT JOIN {T_SUCURSAL} su ON su.sucursalId = t.ubicacionTicket
-        LEFT JOIN {T_USUARIO} us ON us.userId = t.usuarioSolicitudTicket
-        LEFT JOIN {T_SOLICITANTE} so ON so.solicitanteId = t.solicitanteTicket
-        WHERE t.ticketId = ?
-        """,
-        (ticket_id,),
-    )
-    columnas = [c[0] for c in cursor.description]
-    fila = cursor.fetchone()
-    return dict(zip(columnas, fila)) if fila else None
-
-
-def _a_entero(valor):
-    if valor is None or isinstance(valor, bool):
-        return None
-    try:
-        return int(str(valor).strip())
-    except ValueError:
-        return None
-
-
-def _nombre_catalogo(cursor, tabla, col_id, col_nombre, valor):
-    """Nombre legible de un registro de catálogo (para el historial)."""
-    if valor is None:
-        return 'Sin asignar'
-    cursor.execute(f"SELECT {col_nombre} FROM {tabla} WHERE {col_id} = ?", (valor,))
-    fila = cursor.fetchone()
-    return str(fila[0]) if fila and fila[0] is not None else str(valor)
-
-
-def _texto_ubicacion(cursor, sucursal_id, direccion, comuna_id):
-    if sucursal_id is not None:
-        return 'Sucursal: ' + _nombre_catalogo(
-            cursor, T_SUCURSAL, 'sucursalId', 'sucursal', sucursal_id
-        )
-    if direccion or comuna_id is not None:
-        comuna = (
-            _nombre_catalogo(cursor, T_COMUNAS, 'comunaId', 'comuna', comuna_id)
-            if comuna_id is not None else None
-        )
-        return 'Dirección: ' + ', '.join(p for p in (direccion, comuna) if p)
-    return 'Sin ubicación'
-
-
-def _validar_catalogos_modificacion(cursor, cambios, permisos):
-    """Valida solo los valores que cambian. Devuelve (body, status) si hay error."""
-    puede_admin = PERMISO_ELEGIR_ADMINFLG in (permisos or [])
-
-    if 'tipoTicket' in cambios:
-        cursor.execute(
-            f"SELECT activo, adminflg FROM {T_TIPO_TICKET} WHERE tipoTicketId = ?",
-            (cambios['tipoTicket'],),
-        )
-        fila = cursor.fetchone()
-        if not fila:
-            return {'Mensaje': 'El tipo de ticket indicado no existe'}, 406
-        if not fila[0]:
-            return {'Mensaje': 'El tipo de ticket indicado está inactivo'}, 406
-        if fila[1] and not puede_admin:
-            return {'Mensaje': 'Usuario sin privilegios para asignar ese tipo de ticket'}, 403
-
-    if 'prioridadTicket' in cambios:
-        cursor.execute(
-            f"SELECT 1 FROM {T_PRIORIDAD} WHERE idPrioridad = ?",
-            (cambios['prioridadTicket'],),
-        )
-        if not cursor.fetchone():
-            return {'Mensaje': 'La prioridad indicada no existe'}, 406
-
-    if 'subcategoriaTicket' in cambios:
-        cursor.execute(
-            f"""SELECT sc.activo, sc.adminflg, c.activo, c.adminflg
-                FROM {T_SUBCATEGORIA} sc
-                LEFT JOIN {T_CATEGORIA} c ON c.categoriaId = sc.categoriaId
-                WHERE sc.subCatId = ?""",
-            (cambios['subcategoriaTicket'],),
-        )
-        fila = cursor.fetchone()
-        if not fila:
-            return {'Mensaje': 'La subcategoría indicada no existe'}, 406
-        if not fila[0] or fila[2] is not None and not fila[2]:
-            return {'Mensaje': 'La subcategoría indicada está inactiva'}, 406
-        if (fila[1] or fila[3]) and not puede_admin:
-            return {'Mensaje': 'Usuario sin privilegios para asignar esa subcategoría'}, 403
-
-    return None
-
 
 def modificar_ticket_service(ticket_id, data, user_id, permisos):
     if PERMISO_MODIFICAR_TICKET not in (permisos or []):
-        _denegado('TICKET_MODIFICAR', user_id, ticket_id,
+        registrar_denegado('TICKET_MODIFICAR', user_id, ticket_id,
                   f'Sin permiso {PERMISO_MODIFICAR_TICKET}')
         return {'Mensaje': 'Usuario sin privilegios para modificar tickets'}, 403
 
@@ -1096,7 +766,7 @@ def modificar_ticket_service(ticket_id, data, user_id, permisos):
     }
     for campo, etiqueta in etiquetas.items():
         if campo in data:
-            valor = _a_entero(data[campo])
+            valor = a_entero(data[campo])
             if valor is None:
                 return {'Mensaje': f'{etiqueta} no es válido'}, 406
             nuevos[campo] = valor
@@ -1110,15 +780,12 @@ def modificar_ticket_service(ticket_id, data, user_id, permisos):
                     FROM {T_TICKET} WHERE ticketId = ?""",
                 (ticket_id,),
             )
-            columnas = [c[0] for c in cursor.description]
-            fila = cursor.fetchone()
-            if not fila:
+            actual = fila_a_dict(cursor, cursor.fetchone())
+            if not actual:
                 return {'Mensaje': 'Ticket no encontrado'}, 404
 
-            actual = dict(zip(columnas, fila))
-
-            if not _puede_ver(permisos, user_id, actual['usuarioSolicitudTicket']):
-                _denegado('TICKET_MODIFICAR', user_id, ticket_id, 'Sin acceso al ticket')
+            if not puede_ver(permisos, user_id, actual['usuarioSolicitudTicket']):
+                registrar_denegado('TICKET_MODIFICAR', user_id, ticket_id, 'Sin acceso al ticket')
                 return {'Mensaje': 'Sin permisos'}, 403
 
             if actual['estadoTicket'] in ESTADOS_NO_MODIFICABLES:
@@ -1133,7 +800,7 @@ def modificar_ticket_service(ticket_id, data, user_id, permisos):
                 if v != (actual[c].strip() if c == 'tituloTicket' and actual[c] else actual[c])
             }
 
-            error = _validar_catalogos_modificacion(cursor, cambios, permisos)
+            error = validar_catalogos_modificacion(cursor, cambios, permisos)
             if error:
                 return error
 
@@ -1160,24 +827,24 @@ def modificar_ticket_service(ticket_id, data, user_id, permisos):
 
             if 'tipoTicket' in cambios:
                 historial.append(('MODIFICACION', 'tipoTicket',
-                    _nombre_catalogo(cursor, T_TIPO_TICKET, 'tipoTicketId', 'tipoTicket', actual['tipoTicket']),
-                    _nombre_catalogo(cursor, T_TIPO_TICKET, 'tipoTicketId', 'tipoTicket', cambios['tipoTicket'])))
+                    nombre_catalogo(cursor, T_TIPO_TICKET, 'tipoTicketId', 'tipoTicket', actual['tipoTicket']),
+                    nombre_catalogo(cursor, T_TIPO_TICKET, 'tipoTicketId', 'tipoTicket', cambios['tipoTicket'])))
 
             if 'prioridadTicket' in cambios:
                 historial.append(('PRIORIDAD', 'prioridad',
-                    _nombre_catalogo(cursor, T_PRIORIDAD, 'idPrioridad', 'prioridadTicket', actual['prioridadTicket']),
-                    _nombre_catalogo(cursor, T_PRIORIDAD, 'idPrioridad', 'prioridadTicket', cambios['prioridadTicket'])))
+                    nombre_catalogo(cursor, T_PRIORIDAD, 'idPrioridad', 'prioridadTicket', actual['prioridadTicket']),
+                    nombre_catalogo(cursor, T_PRIORIDAD, 'idPrioridad', 'prioridadTicket', cambios['prioridadTicket'])))
 
             if 'subcategoriaTicket' in cambios:
                 historial.append(('MODIFICACION', 'subcategoria',
-                    _nombre_catalogo(cursor, T_SUBCATEGORIA, 'subCatId', 'subCat', actual['subcategoriaTicket']),
-                    _nombre_catalogo(cursor, T_SUBCATEGORIA, 'subCatId', 'subCat', cambios['subcategoriaTicket'])))
+                    nombre_catalogo(cursor, T_SUBCATEGORIA, 'subCatId', 'subCat', actual['subcategoriaTicket']),
+                    nombre_catalogo(cursor, T_SUBCATEGORIA, 'subCatId', 'subCat', cambios['subcategoriaTicket'])))
 
             if any(c in cambios for c in claves_ubicacion):
                 nueva = {c: cambios.get(c, actual[c]) for c in claves_ubicacion}
                 historial.append(('MODIFICACION', 'ubicacion',
-                    _texto_ubicacion(cursor, actual['ubicacionTicket'], actual['direccion'], actual['comuna']),
-                    _texto_ubicacion(cursor, nueva['ubicacionTicket'], nueva['direccion'], nueva['comuna'])))
+                    texto_ubicacion(cursor, actual['ubicacionTicket'], actual['direccion'], actual['comuna']),
+                    texto_ubicacion(cursor, nueva['ubicacionTicket'], nueva['direccion'], nueva['comuna'])))
 
             # ---- Actualización ----
             # Las columnas salen de claves fijas definidas arriba, nunca del request
@@ -1213,13 +880,13 @@ def modificar_ticket_service(ticket_id, data, user_id, permisos):
     except UbicacionError as e:
         return {'Mensaje': str(e)}, 406
     except Exception as e:
-        return _error('Error modificando ticket', e, 500,
+        return error_respuesta('Error modificando ticket', e, 500,
                       accion='TICKET_MODIFICAR', user_id=user_id, entidad_id=ticket_id)
 
 
 def modificar_derivacion_service(derivacion_id, user_id, permisos, data):
-    if not _tiene_permiso_derivaciones(permisos):
-        _denegado('DERIVACION_MODIFICAR', user_id, derivacion_id,
+    if not tiene_permiso_derivaciones(permisos):
+        registrar_denegado('DERIVACION_MODIFICAR', user_id, derivacion_id,
                   'Sin permiso GESTIONAR_TICKET', entidad='derivacion')
         return {
             'Mensaje': 'Usuario sin privilegios para modificar la derivación'
@@ -1272,7 +939,7 @@ def modificar_derivacion_service(derivacion_id, user_id, permisos, data):
                 nuevos['comentario'] = comentario or None
 
             if 'activo' in data:
-                nuevos['activo'] = 1 if _a_bit(data['activo']) else 0
+                nuevos['activo'] = a_bit(data['activo'])
 
             cambios = {col: val for col, val in nuevos.items() if val != actual[col]}
 
@@ -1281,11 +948,11 @@ def modificar_derivacion_service(derivacion_id, user_id, permisos, data):
 
             textos = {col: (actual[col], cambios[col]) for col in cambios}
             if 'empresaId' in cambios:
-                nombre_nuevo = _nombre_empresa(cursor, cambios['empresaId'], solo_activa=True)
+                nombre_nuevo = nombre_empresa(cursor, cambios['empresaId'], solo_activa=True)
                 if nombre_nuevo is None:
                     return {'Mensaje': 'La empresa indicada no existe o está inactiva'}, 400
                 nombre_anterior = (
-                    _nombre_empresa(cursor, actual['empresaId']) or str(actual['empresaId'])
+                    nombre_empresa(cursor, actual['empresaId']) or str(actual['empresaId'])
                 )
                 textos['empresaId'] = (nombre_anterior, nombre_nuevo)
 
@@ -1309,7 +976,7 @@ def modificar_derivacion_service(derivacion_id, user_id, permisos, data):
                     campo=campo_historial[col], derivacion_id=derivacion_id,
                 )
 
-            _tocar_ticket(cursor, ticket_id)
+            tocar_ticket(cursor, ticket_id)
 
             registrar_log(
                 cursor, 'TICKET', 'DERIVACION_MODIFICAR',
@@ -1325,14 +992,14 @@ def modificar_derivacion_service(derivacion_id, user_id, permisos, data):
         }, 200
 
     except Exception as e:
-        return _error('Error modificando derivación', e, 500,
+        return error_respuesta('Error modificando derivación', e, 500,
                       accion='DERIVACION_MODIFICAR', user_id=user_id,
                       entidad='derivacion', entidad_id=derivacion_id)
 
 
 def finalizar_derivacion_service(derivacion_id, user_id, permisos):
-    if not _tiene_permiso_derivaciones(permisos):
-        _denegado('DERIVACION_FINALIZAR', user_id, derivacion_id,
+    if not tiene_permiso_derivaciones(permisos):
+        registrar_denegado('DERIVACION_FINALIZAR', user_id, derivacion_id,
                   'Sin permiso GESTIONAR_TICKET', entidad='derivacion')
         return {
             'Mensaje': 'Usuario sin privilegios para finalizar la derivación'
@@ -1381,7 +1048,7 @@ def finalizar_derivacion_service(derivacion_id, user_id, permisos):
                 campo='derivacionFinalizada', derivacion_id=derivacion_id,
             )
 
-            _tocar_ticket(cursor, ticket_id)
+            tocar_ticket(cursor, ticket_id)
 
             registrar_log(
                 cursor, 'TICKET', 'DERIVACION_FINALIZAR',
@@ -1396,7 +1063,7 @@ def finalizar_derivacion_service(derivacion_id, user_id, permisos):
         }, 200
 
     except Exception as e:
-        return _error('Error finalizando derivación', e, 500,
+        return error_respuesta('Error finalizando derivación', e, 500,
                       accion='DERIVACION_FINALIZAR', user_id=user_id,
                       entidad='derivacion', entidad_id=derivacion_id)
 
@@ -1413,7 +1080,7 @@ def obtener_historial_ticket_service(ticket_id, user_id, permisos):
             h.valorAnterior,
             h.valorNuevo,
             h.usuarioCambio,
-            {_nombre_sql('u')} AS nombreUsuario,
+            {nombre_sql('u')} AS nombreUsuario,
             h.fechaCambio
         FROM {T_HISTORIAL} h
         LEFT JOIN {T_USUARIO} u
@@ -1429,25 +1096,23 @@ def obtener_historial_ticket_service(ticket_id, user_id, permisos):
 
     try:
         with db_cursor() as cursor:
-            fila = _estado_y_creador(cursor, ticket_id)
+            fila = estado_y_creador(cursor, ticket_id)
 
             if fila is None:
                 return {'Mensaje': 'Ticket no encontrado'}, 404
 
-            if not _puede_ver(permisos, user_id, fila[1]):
+            if not puede_ver(permisos, user_id, fila[1]):
                 return {'Mensaje': 'Sin permisos'}, 403
 
             ve_todo = 1 if 'VER_TICKETS_TODOS' in permisos else 0
 
             cursor.execute(sql, (ticket_id, ve_todo))
-            columnas = [columna[0] for columna in cursor.description]
-            registros = cursor.fetchall()
+            registros = filas_a_dicts(cursor)
 
         historial = []
 
-        for registro in registros:
-            evento = dict(zip(columnas, registro))
-            evento["fechaCambio"] = _iso(evento.get("fechaCambio"))
+        for evento in registros:
+            evento["fechaCambio"] = a_iso(evento.get("fechaCambio"))
             evento["descripcion"] = describir_evento(evento)
             historial.append(evento)
 
@@ -1459,12 +1124,12 @@ def obtener_historial_ticket_service(ticket_id, user_id, permisos):
         }, 200
 
     except Exception as e:
-        return _error("Error obteniendo el historial del ticket", e, 500)
+        return error_respuesta("Error obteniendo el historial del ticket", e, 500)
 
 def exportar_tickets_xlsx_service(user_id, permisos, filtros=None):
     filtros = filtros or {}
 
-    where, params, ve_todo, error = _construir_filtros_tickets(filtros, user_id, permisos)
+    where, params, ve_todo, error = construir_filtros_tickets(filtros, user_id, permisos)
     if error:
         return {'Mensaje': error}, 406
 
@@ -1479,8 +1144,8 @@ def exportar_tickets_xlsx_service(user_id, permisos, filtros=None):
             tt.tipoTicket         AS tipo,
             c.categoria           AS categoria,
             sc.subCat             AS subcategoria,
-            {_nombre_sql('ua')}   AS asignado,
-            COALESCE(NULLIF({_nombre_sql('us')}, ''), so.nombre) AS solicitante,
+            {nombre_sql('ua')}   AS asignado,
+            COALESCE(NULLIF({nombre_sql('us')}, ''), so.nombre) AS solicitante,
             ult.historialId       AS ultHistorialId,
             ult.campoModificado   AS ultCampoModificado,
             ult.tipoDato          AS ultTipoDato,
@@ -1507,7 +1172,7 @@ def exportar_tickets_xlsx_service(user_id, permisos, filtros=None):
                 h.valorNuevo,
                 h.usuarioCambio,
                 h.fechaCambio,
-                {_nombre_sql('uh')} AS nombreUsuario
+                {nombre_sql('uh')} AS nombreUsuario
             FROM {T_HISTORIAL} h
             LEFT JOIN {T_USUARIO} uh ON uh.userId = h.usuarioCambio
             WHERE h.ticketId = t.ticketId
@@ -1522,8 +1187,7 @@ def exportar_tickets_xlsx_service(user_id, permisos, filtros=None):
     try:
         with db_cursor() as cursor:
             cursor.execute(sql, params_sql)
-            columnas = [columna[0] for columna in cursor.description]
-            registros = cursor.fetchall()
+            registros = filas_a_dicts(cursor)
 
         if len(registros) > LIMITE_EXPORTACION:
             return {
@@ -1531,21 +1195,9 @@ def exportar_tickets_xlsx_service(user_id, permisos, filtros=None):
                            'Acota los filtros (por ejemplo, el rango de fechas).'
             }, 413
 
-        wb = Workbook()
-        ws = wb.active
-        ws.title = 'Tickets'
+        wb, ws = crear_hoja('Tickets', COLUMNAS_XLSX)
 
-        relleno = PatternFill('solid', start_color='1E4E79')
-        for i, (titulo, ancho) in enumerate(_COLUMNAS_XLSX, start=1):
-            celda = ws.cell(row=1, column=i, value=titulo)
-            celda.font = Font(bold=True, color='FFFFFF')
-            celda.fill = relleno
-            celda.alignment = Alignment(vertical='center', wrap_text=True)
-            ws.column_dimensions[get_column_letter(i)].width = ancho
-        ws.row_dimensions[1].height = 24
-
-        for n, registro in enumerate(registros, start=2):
-            fila = dict(zip(columnas, registro))
+        for n, fila in enumerate(registros, start=2):
 
             if fila['ultHistorialId'] is None:
                 ultimo_cambio, fecha_ultimo = None, None
@@ -1569,26 +1221,19 @@ def exportar_tickets_xlsx_service(user_id, permisos, filtros=None):
                 ultimo_cambio, fecha_ultimo,
             ]
             for col, valor in enumerate(valores, start=1):
-                celda = _escribir_celda(ws, n, col, valor)
-                if col in (2, 12):
-                    celda.alignment = Alignment(wrap_text=True, vertical='top')
+                # Título y último cambio son textos largos
+                escribir_celda(ws, n, col, valor, ajustar=col in (2, 12))
 
-        ws.freeze_panes = 'A2'
-        ws.auto_filter.ref = f'A1:{get_column_letter(len(_COLUMNAS_XLSX))}{max(len(registros) + 1, 2)}'
+        cerrar_hoja(ws, len(COLUMNAS_XLSX), len(registros))
 
-        buffer = BytesIO()
-        wb.save(buffer)
-
-        nombre_archivo = f'tickets_{datetime.now():%Y%m%d_%H%M}.xlsx'
-        respuesta = Response(
-            buffer.getvalue(),
-            mimetype=MIME_XLSX,
-            headers={'Content-Disposition': f'attachment; filename="{nombre_archivo}"'},
+        registrar_log_aparte(
+            'REPORTE', 'REPORTE_TICKETS', usuario_id=user_id,
+            datos_nuevos={'filtros': filtros, 'registros': len(registros)},
         )
-        return respuesta, 200
+        return respuesta_xlsx(wb, 'tickets'), 200
 
     except Exception as e:
-        return _error('Error exportando los tickets', e, 500)
+        return error_respuesta('Error exportando los tickets', e, 500)
 
 def cerrar_tickets_resueltos_service(horas=48, simular=False):
     try:
@@ -1601,9 +1246,9 @@ def cerrar_tickets_resueltos_service(horas=48, simular=False):
     sql_candidatos = f"""
         SELECT TOP (1000) t.ticketId, t.NroTicket
         FROM {T_TICKET} t
-        {_SQL_FECHA_RESUELTO}
+        {SQL_FECHA_RESUELTO}
         WHERE t.estadoTicket = 6
-          AND {_SQL_VENCIDO}
+          AND {SQL_VENCIDO}
         ORDER BY t.ticketId
     """
 
@@ -1612,10 +1257,10 @@ def cerrar_tickets_resueltos_service(horas=48, simular=False):
         SET t.estadoTicket = 8,
             t.fechaActualizacionTicket = GETDATE()
         FROM {T_TICKET} t
-        {_SQL_FECHA_RESUELTO}
+        {SQL_FECHA_RESUELTO}
         WHERE t.ticketId = ?
           AND t.estadoTicket = 6
-          AND {_SQL_VENCIDO}
+          AND {SQL_VENCIDO}
     """
 
     try:
@@ -1666,10 +1311,10 @@ def cerrar_tickets_resueltos_service(horas=48, simular=False):
         for ticket_id in cerrados:
             try:
                 with db_cursor() as cursor:
-                    payload_correo = _armar_payload_cambio_estado(
+                    payload_correo = armar_payload_cambio_estado(
                         cursor, ticket_id, ESTADO_RESUELTO, ESTADO_CERRADO
                     )
-                if _encolar_mail_cambio_estado(payload_correo):
+                if encolar_mail_cambio_estado(payload_correo):
                     correos_encolados += 1
             except Exception as e:
                 logger.error("No se pudo armar el correo de autocierre (ticket %s): %s",
@@ -1684,4 +1329,4 @@ def cerrar_tickets_resueltos_service(horas=48, simular=False):
         }, 200
 
     except Exception as e:
-        return _error('Error ejecutando el autocierre de tickets', e, 500)
+        return error_respuesta('Error ejecutando el autocierre de tickets', e, 500)

@@ -1,3 +1,6 @@
+from app.utils.logger import setup_logging
+setup_logging()
+
 from flask import Flask
 from dotenv import load_dotenv
 

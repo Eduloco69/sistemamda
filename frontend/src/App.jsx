@@ -11,6 +11,7 @@ import Tickets from "./pages/Tickets"
 import TicketDetail from "./pages/TicketDetail"
 import Login from "./pages/Login"
 import CreateTicket from "./pages/CreateTicket"
+import Chatbot from "./pages/Chatbot"
 import Configuracion from "./pages/configuracion"
 import Categorias from "./pages/categorias"
 import Empresas from "./pages/Empresas"
@@ -31,19 +32,21 @@ import {
 import useAuth from "./hooks/useAuth"
 import ProtectedRoute from "./components/auth/ProtectedRoute"
 
-// Permisos requeridos por página (mismos que usa el Sidebar)
-const PERM = {
-  NUEVO_TICKET: "VER_MENU_NUEVO_TICKET",
-  TICKETS: "VER_MENU_TICKETS",
-  USUARIOS: "VER_MENU_USUARIOS",
-  DASHBOARD: "VER_MENU_DASHBOARDS",
-  REPORTES: "VER_TICKETS_TODOS",
-  CONFIGURACION: "VER_MENU_CONFIGURACION",
+// Página (clave que valida el backend en /auth/acceso/<pagina>)
+const PAGINA = {
+  NUEVO_TICKET: "crear-ticket",
+  CHATBOT: "chatbot",
+  TICKETS: "tickets",
+  TICKET_DETALLE: "ticket-detalle",
+  USUARIOS: "usuarios",
+  DASHBOARD: "dashboard",
+  REPORTES: "reportes",
+  CONFIGURACION: "configuracion",
 }
 
-function guard(permission, element) {
+function guard(pagina, element) {
   return (
-    <ProtectedRoute permission={permission}>
+    <ProtectedRoute pagina={pagina}>
       {element}
     </ProtectedRoute>
   )
@@ -139,27 +142,28 @@ export default function App() {
           }
         />
 
-        <Route path="dashboard" element={guard(PERM.DASHBOARD, <Dashboard />)} />
+        <Route path="dashboard" element={guard(PAGINA.DASHBOARD, <Dashboard />)} />
 
-        <Route path="tickets" element={guard(PERM.TICKETS, <Tickets />)} />
-        <Route path="tickets/:id" element={guard(PERM.TICKETS, <TicketDetail />)} />
+        <Route path="tickets" element={guard(PAGINA.TICKETS, <Tickets />)} />
+        <Route path="tickets/:id" element={guard(PAGINA.TICKET_DETALLE, <TicketDetail />)} />
 
-        <Route path="crear-ticket" element={guard(PERM.NUEVO_TICKET, <CreateTicket />)} />
+        <Route path="crear-ticket" element={guard(PAGINA.NUEVO_TICKET, <CreateTicket />)} />
+        <Route path="asistente" element={guard(PAGINA.CHATBOT, <Chatbot />)} />
 
-        <Route path="configuracion" element={guard(PERM.CONFIGURACION, <Configuracion />)} />
-        <Route path="configuracion/categorias" element={guard(PERM.CONFIGURACION, <Categorias />)} />
-        <Route path="configuracion/empresas" element={guard(PERM.CONFIGURACION, <Empresas />)} />
-        <Route path="configuracion/tipos-ticket" element={guard(PERM.CONFIGURACION, <TiposTicket />)} />
-        <Route path="configuracion/departamentos" element={guard(PERM.CONFIGURACION, <Departamentos />)} />
-        <Route path="configuracion/sucursales" element={guard(PERM.CONFIGURACION, <Sucursales />)} />
+        <Route path="configuracion" element={guard(PAGINA.CONFIGURACION, <Configuracion />)} />
+        <Route path="configuracion/categorias" element={guard(PAGINA.CONFIGURACION, <Categorias />)} />
+        <Route path="configuracion/empresas" element={guard(PAGINA.CONFIGURACION, <Empresas />)} />
+        <Route path="configuracion/tipos-ticket" element={guard(PAGINA.CONFIGURACION, <TiposTicket />)} />
+        <Route path="configuracion/departamentos" element={guard(PAGINA.CONFIGURACION, <Departamentos />)} />
+        <Route path="configuracion/sucursales" element={guard(PAGINA.CONFIGURACION, <Sucursales />)} />
 
-        <Route path="usuarios" element={guard(PERM.USUARIOS, <Usuarios />)} />
+        <Route path="usuarios" element={guard(PAGINA.USUARIOS, <Usuarios />)} />
 
-        <Route path="reportes" element={guard(PERM.REPORTES, <Reportes />)} />
-        <Route path="reportes/tickets" element={guard(PERM.REPORTES, <ReporteTickets />)} />
-        <Route path="reportes/usuarios" element={guard(PERM.REPORTES, <ReporteUsuarios />)} />
-        <Route path="reportes/log" element={guard(PERM.REPORTES, <ReporteLog />)} />
-        <Route path="reportes/logins" element={guard(PERM.REPORTES, <ReporteLogins />)} />
+        <Route path="reportes" element={guard(PAGINA.REPORTES, <Reportes />)} />
+        <Route path="reportes/tickets" element={guard(PAGINA.REPORTES, <ReporteTickets />)} />
+        <Route path="reportes/usuarios" element={guard(PAGINA.REPORTES, <ReporteUsuarios />)} />
+        <Route path="reportes/log" element={guard(PAGINA.REPORTES, <ReporteLog />)} />
+        <Route path="reportes/logins" element={guard(PAGINA.REPORTES, <ReporteLogins />)} />
 
       </Route>
 

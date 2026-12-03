@@ -2,6 +2,7 @@
 import { Bell, User } from "lucide-react"
 import useAuth from "../../hooks/useAuth"
 import "../../styles/Dashboard.css"
+import logo from "../../assets/logo.png"
 
 export default function Topbar({ email }) {
   const { logout } = useAuth()
@@ -10,7 +11,7 @@ export default function Topbar({ email }) {
     <header className="topbar">
       <div className="topbar-logo">
         <img
-          src="logo.png"
+          src={logo}
           alt="AsomedUC"
           className="company-logo"
         />

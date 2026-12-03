@@ -26,6 +26,14 @@ def logout():
 def verify():
     return proxy_request(f"{AUTH_SERVICE}/auth/verify")
 
+@auth_bp.route("/acceso/<pagina>", methods=['GET'])
+def acceso_pagina(pagina):
+    return proxy_request(f"{AUTH_SERVICE}/auth/acceso/{pagina}")
+
+@auth_bp.route("/menu", methods=['GET'])
+def menu():
+    return proxy_request(f"{AUTH_SERVICE}/auth/menu")
+
 @auth_bp.route("/token", methods=['GET'])
 def validar_token():
     return proxy_request(f"{AUTH_SERVICE}/auth/token")

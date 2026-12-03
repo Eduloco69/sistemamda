@@ -1,31 +1,28 @@
-import os
 from app import socketio
 from app.database.connection import get_connection
 from app.repositories.message_repository import get_ticket_messages_query, insert_message_query, get_message_by_id_query
-from app.utils.file_utils import save_attachments
+from app.utils.archivos import guardar_adjunto
+from app.utils.audit import registrar_log, registrar_log_aparte
+from app.utils.permisos import acceso_ticket
 
-def obtener_mensajes_service(ticket_id, user_id):
+def obtener_mensajes_service(ticket_id, user):
+    user_id = user.get("userId")
 
     conn = get_connection()
     cursor = conn.cursor()
 
     try:
-        cursor.execute(
-            """
-            SELECT
-                ticketId,
-                usuarioTicketCreacion,
-                usuarioTicketAsignado,
-                usuarioSolicitudTicket
-            FROM ticket
-            WHERE ticketId = ?
-            """,
-            (ticket_id,)
-        )
-        ticket = cursor.fetchone()
+        existe, puede = acceso_ticket(cursor, ticket_id, user)
 
-        if not ticket:
+        if not existe:
             return {"Mensaje": "Ticket no encontrado"}, 404
+
+        if not puede:
+            registrar_log_aparte(
+                'MENSAJE', 'MENSAJE_VER', usuario_id=user_id, entidad='ticket',
+                entidad_id=ticket_id, resultado='DENEGADO', mensaje_error='Sin acceso al ticket',
+            )
+            return {"Mensaje": "Sin permisos"}, 403
 
         messages = get_ticket_messages_query(cursor, ticket_id)
 
@@ -48,13 +45,14 @@ def obtener_mensajes_service(ticket_id, user_id):
         return {
             "Mensaje": "Mensajes obtenidos correctamente",
             "mensajes": result,
-        }
+        }, 200
 
     finally:
         cursor.close()
         conn.close()
 
-def crear_mensaje_service(user_id,data,files):
+def crear_mensaje_service(user, data, files):
+    user_id = user["userId"]
     conn = get_connection()
     cursor = conn.cursor()
     try:
@@ -71,21 +69,19 @@ def crear_mensaje_service(user_id,data,files):
                 "Mensaje": "Debe enviar mensaje o adjuntos"
             }, 400
 
-        cursor.execute(
-            """
-            SELECT TOP 1 ticketId
-            FROM ticket
-            WHERE ticketId = ?
-            """,
-            ticket_id
-        )
+        existe, puede = acceso_ticket(cursor, ticket_id, user)
 
-        ticket = cursor.fetchone()
-
-        if not ticket:
+        if not existe:
             return {
                 "Mensaje": "Ticket no existe"
             }, 404
+
+        if not puede:
+            registrar_log_aparte(
+                'MENSAJE', 'MENSAJE_CREAR', usuario_id=user_id, entidad='ticket',
+                entidad_id=ticket_id, resultado='DENEGADO', mensaje_error='Sin acceso al ticket',
+            )
+            return {"Mensaje": "Sin permisos"}, 403
 
         mensaje_id = insert_message_query(cursor,ticket_id,mensaje,user_id)
 
@@ -95,7 +91,16 @@ def crear_mensaje_service(user_id,data,files):
 
         if files:   
 
-            attachments = save_attachments(cursor,ticket_id,mensaje_id,user_id,files)
+            attachments = guardar_adjunto(cursor,ticket_id,mensaje_id,user_id,files)
+
+        registrar_log(
+            cursor, 'MENSAJE', 'MENSAJE_CREAR',
+            usuario_id=user_id, entidad='mensajesTicket', entidad_id=mensaje_id,
+            datos_nuevos={
+                'ticketId': ticket_id,
+                'adjuntos': [a.get('nombre') for a in attachments],
+            },
+        )
 
         conn.commit()
 
@@ -134,10 +139,15 @@ def crear_mensaje_service(user_id,data,files):
         return {
             "Mensaje": "Mensaje creado correctamente",
             "data": response
-        }
+        }, 200
 
     except Exception as e:
         conn.rollback()
+
+        registrar_log_aparte(
+            'MENSAJE', 'MENSAJE_CREAR', usuario_id=user_id,
+            entidad='mensajesTicket', resultado='ERROR', mensaje_error=str(e),
+        )
 
         return {
             "Mensaje": "Error creando mensaje",

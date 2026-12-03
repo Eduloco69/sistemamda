@@ -1,4 +1,5 @@
-import bcrypt
+"""Historial de contraseñas: impide reutilizar las últimas N."""
+from app.utils.password import verify_password
 
 T_USUARIO = "[MesaDeAyuda].[dbo].[usuario]"
 T_HIST_PASS = "[MesaDeAyuda].[dbo].[historialPassword]"
@@ -24,8 +25,7 @@ def password_en_historial(cursor, user_id, password: str) -> bool:
     if actual and actual[0]:
         hashes.append(actual[0])
 
-    pw = password.encode()
-    return any(bcrypt.checkpw(pw, h.encode()) for h in hashes)
+    return any(verify_password(password, h) for h in hashes)
 
 
 def guardar_password_historial(cursor, user_id, password_hash: str, motivo: str, usuario_cambio=None) -> None:

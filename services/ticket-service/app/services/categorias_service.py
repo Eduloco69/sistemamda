@@ -1,33 +1,28 @@
 from app.utils.catalogos import (
-    a_bit,
     actualizar_registro,
     bit_o_mantener,
-    color_valido,
-    error_respuesta,
     existe_registro,
     insertar_registro,
     MANTENER,
-    validar_texto,
 )
-from app.utils.db import db_cursor
-
-T_CATEGORIA = "[MesaDeAyuda].[dbo].[categoria]"
-T_SUBCATEGORIA = "[MesaDeAyuda].[dbo].[subCategoriaTicket]"
+from app.utils.constantes import T_CATEGORIA, T_SUBCATEGORIA
+from app.utils.db import db_cursor, filas_a_dicts
+from app.utils.respuestas import error_catalogo
+from app.utils.validaciones import a_bit, es_color, validar_texto
 
 
 def ver_categorias_service():
     try:
         with db_cursor() as cursor:
             cursor.execute(f'SELECT * FROM {T_CATEGORIA}')
-            columns = [col[0] for col in cursor.description]
-            categorias = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            categorias = filas_a_dicts(cursor)
 
         return {
             'Mensaje': 'Categorias obtenidas correctamente',
             'Categorias': categorias
         }, 200
     except Exception as e:
-        return error_respuesta('Error obteniendo datos', e)
+        return error_catalogo('Error obteniendo datos', e)
 
 
 def crear_categoria_service(data, user_id=None):
@@ -39,7 +34,7 @@ def crear_categoria_service(data, user_id=None):
         return {'Mensaje': error}, 406
 
     color = data.get('color')
-    if not color_valido(color):
+    if not es_color(color):
         return {'Mensaje': 'Color ingresado no valido'}, 406
 
     try:
@@ -60,8 +55,8 @@ def crear_categoria_service(data, user_id=None):
             'CategoriaId': nuevo_id
         }, 200
     except Exception as e:
-        return error_respuesta('Error creando categoría', e,
-                               accion='CATEGORIA_CREAR', user_id=user_id, entidad='categoria')
+        return error_catalogo('Error creando categoría', e,
+                              accion='CATEGORIA_CREAR', user_id=user_id, entidad='categoria')
 
 
 def editar_categoria_service(id, data, user_id=None):
@@ -72,7 +67,7 @@ def editar_categoria_service(id, data, user_id=None):
         return {'Mensaje': error}, 406
 
     color = data.get('color')
-    if not color_valido(color):
+    if not es_color(color):
         return {'Mensaje': 'Color ingresado no valido'}, 406
 
     try:
@@ -92,23 +87,22 @@ def editar_categoria_service(id, data, user_id=None):
 
         return {'Mensaje': 'Cambio realizado'}, 200
     except Exception as e:
-        return error_respuesta('Error modificando registro', e, accion='CATEGORIA_EDITAR',
-                               user_id=user_id, entidad='categoria', entidad_id=id)
+        return error_catalogo('Error modificando registro', e, accion='CATEGORIA_EDITAR',
+                              user_id=user_id, entidad='categoria', entidad_id=id)
 
 
 def ver_subcategorias_service(categoria_id):
     try:
         with db_cursor() as cursor:
             cursor.execute(f'SELECT * FROM {T_SUBCATEGORIA} WHERE categoriaId = ?', (categoria_id,))
-            columns = [col[0] for col in cursor.description]
-            subcategorias = [dict(zip(columns, row)) for row in cursor.fetchall()]
+            subcategorias = filas_a_dicts(cursor)
 
         return {
             'Mensaje': 'Subcategorias obtenidas correctamente',
             'Subcategorias': subcategorias
         }, 200
     except Exception as e:
-        return error_respuesta('Error obteniendo datos', e)
+        return error_catalogo('Error obteniendo datos', e)
 
 
 def crear_subcategorias_service(data, categoria, user_id=None):
@@ -139,8 +133,8 @@ def crear_subcategorias_service(data, categoria, user_id=None):
             'Subcategoria': nuevo_id
         }, 200
     except Exception as e:
-        return error_respuesta('Error creando subcategoria', e, accion='SUBCATEGORIA_CREAR',
-                               user_id=user_id, entidad='subcategoria')
+        return error_catalogo('Error creando subcategoria', e, accion='SUBCATEGORIA_CREAR',
+                              user_id=user_id, entidad='subcategoria')
 
 
 def editar_subcategorias_service(data, subcategoria, user_id=None):
@@ -179,5 +173,5 @@ def editar_subcategorias_service(data, subcategoria, user_id=None):
 
         return {'Mensaje': 'Cambio realizado con exito'}, 200
     except Exception as e:
-        return error_respuesta('Error modificando registro', e, accion='SUBCATEGORIA_EDITAR',
-                               user_id=user_id, entidad='subcategoria', entidad_id=subcategoria)
+        return error_catalogo('Error modificando registro', e, accion='SUBCATEGORIA_EDITAR',
+                              user_id=user_id, entidad='subcategoria', entidad_id=subcategoria)

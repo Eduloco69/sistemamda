@@ -1,3 +1,6 @@
+from app.utils.logger import setup_logging
+setup_logging()
+
 import os
 from flask_cors import CORS
 from app import (create_app,socketio)
