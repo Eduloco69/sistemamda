@@ -1,7 +1,13 @@
 """Filtros SQL de listados/exportación de tickets y fragmentos SQL reutilizables."""
 from datetime import timedelta
 
-from app.utils.constantes import PERMISO_VER_TODOS, T_HISTORIAL
+from app.utils.constantes import (
+    ESTADO_ANULADO,
+    ESTADO_CERRADO,
+    ESTADO_RESUELTO,
+    PERMISO_VER_TODOS,
+    T_HISTORIAL,
+)
 from app.utils.validaciones import entero_opcional, fecha_opcional
 
 # parámetro -> (nombre para el mensaje de error, condición SQL)
@@ -69,15 +75,20 @@ def construir_filtros_tickets(filtros, user_id, permisos):
 
 def construir_filtros_lista(args, user_id, permisos):
     """WHERE y parámetros del listado paginado (v_lista_tickets). Devuelve (where, params).
-    Sin filtro de estado se ocultan los anulados, resueltos y cerrados."""
+    Sin filtro de estado:
+      - quien ve todos los tickets (VER_TICKETS_TODOS) no ve anulados, resueltos ni cerrados;
+      - el usuario común (solo ve los suyos) ve todos sus tickets menos los anulados."""
     where, params = [], []
+    ve_todos = PERMISO_VER_TODOS in permisos
 
     estado = args.get("estado")
     if estado:
         where.append("estadoTicketId = ?")
         params.append(estado)
+    elif ve_todos:
+        where.append(f"estadoTicketId NOT IN ({ESTADO_ANULADO}, {ESTADO_RESUELTO}, {ESTADO_CERRADO})")
     else:
-        where.append("estadoTicketId not in (2,6,8)")
+        where.append(f"estadoTicketId <> {ESTADO_ANULADO}")
 
     asignado = args.get("asignado")
     if asignado:
@@ -110,7 +121,7 @@ def construir_filtros_lista(args, user_id, permisos):
             where.append("fechaCreacionTicket <= ?")
         params.append(fecha_hasta)
 
-    if PERMISO_VER_TODOS not in permisos:
+    if not ve_todos:
         where.append("usuarioSolicitudTicket = ?")
         params.append(user_id)
 

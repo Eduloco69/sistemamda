@@ -94,6 +94,18 @@ services:
     networks:
       - app-net
 
+  # Documentación de endpoints (Swagger UI sobre docs/openapi.yaml): http://localhost:5012
+  docs:
+    image: swaggerapi/swagger-ui:v5.17.14
+    ports:
+      - "5012:8080"
+    environment:
+      SWAGGER_JSON: /docs/openapi.yaml
+      # Sin "Try it out": el gateway solo acepta CORS desde el frontend (usar Postman para probar)
+      SUPPORTED_SUBMIT_METHODS: "[]"
+    volumes:
+      - ./docs:/docs:ro
+
 networks:
   app-net:
     driver: bridge

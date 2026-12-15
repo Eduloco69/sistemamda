@@ -56,7 +56,7 @@ services:
       - app-net
 
   ai-service:
-    build: ./ai-service
+    build: ./services/ai-service
     expose:
       - "5002"
     env_file:

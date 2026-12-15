@@ -1,0 +1,983 @@
+openapi: 3.0.3
+info:
+  title: Mesa de Ayuda - API Gateway
+  version: "1.0.0"
+  description: |
+    Endpoints públicos del sistema **Mesa de Ayuda**. Todas las peticiones pasan por el **API Gateway**,
+    que valida la API key y la sesión y reenvía a los microservicios internos
+    (auth-service, ticket-service, message-service, ai-service). Los microservicios no publican puertos.
+
+    **Autenticación**
+    - `X-API-Key` (header): obligatoria en **todas** las peticiones, incluidas las públicas.
+      Su valor es `GATEWAY_API_KEY` del `.env`.
+    - `access_token` (cookie): JWT que se emite en `POST /auth/login`. Lo exigen todas las rutas
+      menos las marcadas como públicas. Los permisos viajan dentro del token y se cargan al iniciar
+      sesión, así que si cambias los permisos de un rol el usuario debe volver a iniciar sesión.
+
+    **Errores**: en general responden `{ "Mensaje": "...", "Error": [...] }`
+    con 401 (sin sesión o API key), 403 (sin permiso), 404, 406 (datos faltantes o inválidos) o 500.
+
+    Las rutas internas de notification-service (`/mail/*`) no pasan por el gateway y no aparecen aquí.
+servers:
+  - url: http://localhost:5011
+    description: Desarrollo (docker-compose.dev.yml)
+
+security:
+  - apiKey: []
+    cookieAuth: []
+
+tags:
+  - name: Autenticación
+    description: Login, sesión y contraseñas (auth-service)
+  - name: Accesos
+    description: Permisos de páginas y menú del frontend (auth-service)
+  - name: Usuarios
+    description: Gestión de usuarios y roles (auth-service)
+  - name: Reportes
+    description: Exportaciones a Excel
+  - name: Tickets
+    description: Creación, listado, gestión y derivación de tickets (ticket-service)
+  - name: Catálogos
+    description: Tipos de ticket, categorías y subcategorías (ticket-service)
+  - name: Empresas
+  - name: Sucursales
+  - name: Departamentos
+  - name: Mensajes
+    description: Chat de cada ticket (message-service). Los mensajes nuevos también se emiten por Socket.IO a la sala `ticket_<id>`.
+  - name: IA
+    description: Clasificador de subcategorías (ai-service)
+
+paths:
+  # ---------------------------------------------------------------- Autenticación
+  /auth/login:
+    post:
+      tags: [Autenticación]
+      summary: Iniciar sesión
+      description: Devuelve la cookie `access_token` (JWT, 8 horas). Si el usuario debe cambiar su clave responde 422 con `tokenChangePass`.
+      security: [{ apiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: Sesión iniciada. Setea la cookie `access_token`.
+          headers:
+            Set-Cookie: { schema: { type: string }, description: "access_token=<JWT>; HttpOnly" }
+        "401": { $ref: "#/components/responses/NoAutorizado" }
+        "422":
+          description: El usuario debe cambiar la contraseña
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  Error: { type: string, example: usuario debe cambiar clave }
+                  tokenChangePass: { type: string }
+  /auth/logout:
+    post:
+      tags: [Autenticación]
+      summary: Cerrar sesión (borra la cookie)
+      security: [{ apiKey: [] }]
+      responses:
+        "200": { description: Sesión cerrada }
+  /auth/register:
+    post:
+      tags: [Usuarios]
+      summary: Registrar un usuario
+      description: Crea el usuario con una clave temporal y le envía un correo de registro.
+      security: [{ apiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Usuario" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "406": { $ref: "#/components/responses/DatosInvalidos" }
+        "409":
+          description: El usuario ya existe o los datos referenciados no son válidos
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Mensaje" }
+  /auth/verify:
+    get:
+      tags: [Autenticación]
+      summary: Verificar la sesión actual
+      responses:
+        "200":
+          description: Sesión válida
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  email: { type: string }
+        "401": { $ref: "#/components/responses/NoAutorizado" }
+  /auth/token:
+    get:
+      tags: [Autenticación]
+      summary: Validar un token de cambio/recuperación de contraseña
+      security: [{ apiKey: [] }]
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/NoAutorizado" }
+  /auth/cambiar_contraseña:
+    post:
+      tags: [Autenticación]
+      summary: Cambiar la contraseña con un token de cambio
+      security: [{ apiKey: [] }]
+      parameters:
+        - { name: token, in: query, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, format: password }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "406": { $ref: "#/components/responses/DatosInvalidos" }
+  /auth/recuperar_contraseña:
+    post:
+      tags: [Autenticación]
+      summary: Enviar correo de recuperación de contraseña
+      security: [{ apiKey: [] }]
+      parameters:
+        - { name: mail, in: query, required: true, schema: { type: string, format: email } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /auth/perfil:
+    get:
+      tags: [Usuarios]
+      summary: Perfil del usuario con sesión
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/NoAutorizado" }
+
+  # ---------------------------------------------------------------- Accesos
+  /auth/acceso/{pagina}:
+    get:
+      tags: [Accesos]
+      summary: ¿Puede el usuario entrar a la página?
+      description: Lo usa `ProtectedRoute` en cada navegación. Lee los permisos desde la BD (no del JWT).
+      parameters:
+        - name: pagina
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [crear-ticket, chatbot, tickets, ticket-detalle, usuarios, dashboard, reportes, configuracion]
+      responses:
+        "200":
+          description: Acceso permitido
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  modo: { type: string, example: usuario, description: "admin / tecnico / usuario / ver" }
+                  acciones:
+                    type: object
+                    additionalProperties: { type: boolean }
+                    example: { gestionar: true, modificar: false, elegirAdmin: false, responder: true }
+        "401": { $ref: "#/components/responses/NoAutorizado" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /auth/menu:
+    get:
+      tags: [Accesos]
+      summary: Páginas del menú lateral que puede ver el usuario
+      responses:
+        "200":
+          description: Lista de páginas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  paginas: { type: array, items: { type: string }, example: [crear-ticket, chatbot, tickets] }
+
+  # ---------------------------------------------------------------- Usuarios
+  /auth/usuario:
+    get:
+      tags: [Usuarios]
+      summary: Buscar usuario por RUT o correo
+      description: "Requiere `GESTIONAR_USUARIOS`."
+      parameters:
+        - { name: rut, in: query, schema: { type: string } }
+        - { name: mail, in: query, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+  /auth/usuario/{user_id}:
+    put:
+      tags: [Usuarios]
+      summary: Modificar un usuario
+      description: "Requiere `MODIFICAR_USUARIOS`."
+      parameters:
+        - { $ref: "#/components/parameters/UserId" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Usuario" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "406": { $ref: "#/components/responses/DatosInvalidos" }
+  /auth/roles:
+    get:
+      tags: [Usuarios]
+      summary: Listar roles
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+
+  # ---------------------------------------------------------------- Reportes
+  /auth/exportar/usuarios:
+    get:
+      tags: [Reportes]
+      summary: Exportar usuarios a Excel
+      description: "Requiere `GESTIONAR_USUARIOS`."
+      responses:
+        "200": { $ref: "#/components/responses/Excel" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /auth/exportar/logs:
+    get:
+      tags: [Reportes]
+      summary: Exportar el log de auditoría (logSistema) a Excel
+      description: "Requiere `VER_AUDITORIA`."
+      parameters:
+        - { $ref: "#/components/parameters/FechaDesde" }
+        - { $ref: "#/components/parameters/FechaHasta" }
+      responses:
+        "200": { $ref: "#/components/responses/Excel" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /auth/exportar/logins:
+    get:
+      tags: [Reportes]
+      summary: Exportar los intentos de login a Excel
+      description: "Requiere `VER_AUDITORIA`."
+      parameters:
+        - { $ref: "#/components/parameters/FechaDesde" }
+        - { $ref: "#/components/parameters/FechaHasta" }
+      responses:
+        "200": { $ref: "#/components/responses/Excel" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /ticket/exportar:
+    get:
+      tags: [Reportes]
+      summary: Exportar tickets a Excel
+      description: Sin `VER_TICKETS_TODOS` solo exporta los tickets propios.
+      parameters:
+        - { name: estadoId, in: query, schema: { type: integer } }
+        - { name: prioridadId, in: query, schema: { type: integer } }
+        - { name: asignadoId, in: query, schema: { type: integer } }
+        - { name: categoriaId, in: query, schema: { type: integer } }
+        - { name: subcategoriaId, in: query, schema: { type: integer } }
+        - { $ref: "#/components/parameters/FechaDesde" }
+        - { $ref: "#/components/parameters/FechaHasta" }
+      responses:
+        "200": { $ref: "#/components/responses/Excel" }
+        "406": { $ref: "#/components/responses/DatosInvalidos" }
+
+  # ---------------------------------------------------------------- Tickets
+  /ticket:
+    get:
+      tags: [Tickets]
+      summary: Listado paginado de tickets
+      description: |
+        Sin `VER_TICKETS_TODOS` solo devuelve los tickets que solicitó el usuario.
+        Sin filtro de `estado`: quien ve todos no ve Anulados, Resueltos ni Cerrados;
+        el usuario común ve todos los suyos menos los Anulados.
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, default: 1 } }
+        - { name: estado, in: query, schema: { type: integer }, description: "1 Abierto, 2 Anulado, 3 Asignado, 4 En Gestión, 5 Derivado, 6 Resuelto, 7 Reabierto, 8 Cerrado" }
+        - { name: asignado, in: query, schema: { type: string }, description: Nombre del técnico (empieza con) }
+        - { name: prioridad, in: query, schema: { type: integer } }
+        - { name: categoria, in: query, schema: { type: integer } }
+        - { name: subcategoria, in: query, schema: { type: integer } }
+        - { name: nroTicket, in: query, schema: { type: string } }
+        - { name: fechaDesde, in: query, schema: { type: string, format: date } }
+        - { name: fechaHasta, in: query, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: Página de tickets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  Mensaje: { type: string }
+                  pagina_actual: { type: integer }
+                  total_paginas: { type: integer }
+                  tickets: { type: array, items: { type: object } }
+    post:
+      tags: [Tickets]
+      summary: Crear ticket
+      description: |
+        El modo sale de los permisos: `CREAR_TICKETS_ADMIN` (ADMIN), `CREAR_TICKET_TEC` (TECNICO) o `CREAR_TICKETS` (USUARIO).
+        ADMIN y TECNICO crean para otro solicitante (`solicitanteInfo`); USUARIO crea para sí mismo.
+        Con `origen=CHATBOT` solo exige `VER_CHATBOT` y siempre crea en modo USUARIO.
+        La ubicación va como `ubicacionTicket` (sucursal) **o** `direccion` + `comuna`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [tituloTicket, ticketDesc, tipoTicket, prioridadTicket, subcategoriaTicket]
+              properties:
+                tituloTicket: { type: string, maxLength: 50 }
+                ticketDesc: { type: string, maxLength: 1000 }
+                tipoTicket: { type: integer }
+                prioridadTicket: { type: integer, description: "1 Baja, 2 Media, 3 Alta, 4 Crítica" }
+                subcategoriaTicket: { type: integer }
+                ubicacionTicket: { type: integer, description: Id de sucursal }
+                direccion: { type: string }
+                comuna: { type: integer }
+                solicitanteInfo:
+                  type: string
+                  description: "Solo ADMIN/TECNICO. JSON: { solicitanteId? | correo, nombre, telefono }"
+                usuarioTicketAsignado: { type: integer, description: Solo ADMIN }
+                origen: { type: string, enum: [CHATBOT], description: Ticket creado desde el asistente }
+                iaSubcatSugerida: { type: integer, description: Subcategoría que sugirió la IA (para métricas) }
+                files: { type: array, items: { type: string, format: binary } }
+      responses:
+        "200":
+          description: Ticket creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  Mensaje: { type: string }
+                  ticketId: { type: integer }
+                  NroTicket: { type: string, example: TCK-000028 }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "406": { $ref: "#/components/responses/DatosInvalidos" }
+  /ticket/detalle/{ticket_id}:
+    get:
+      tags: [Tickets]
+      summary: Detalle de un ticket
+      description: Sin `VER_TICKETS_TODOS` solo si el usuario es el solicitante.
+      parameters: [{ $ref: "#/components/parameters/TicketId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+  /ticket/{ticket_id}/historial:
+    get:
+      tags: [Tickets]
+      summary: Historial de cambios del ticket
+      parameters: [{ $ref: "#/components/parameters/TicketId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /ticket/estados/{ticket_id}:
+    get:
+      tags: [Tickets]
+      summary: Estados a los que el usuario puede llevar el ticket
+      parameters: [{ $ref: "#/components/parameters/TicketId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /ticket/asignar/{ticket_id}:
+    post:
+      tags: [Tickets]
+      summary: Tomar o asignar un ticket
+      description: "Requiere `ASIGNAR_TICKETS` o `ASIGNAR_TICKETS_ADMIN`. `Tomar` lo asigna a uno mismo; `Asignar` a otro técnico (`tecnico`)."
+      parameters: [{ $ref: "#/components/parameters/TicketId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accion]
+              properties:
+                accion: { type: string, enum: [Tomar, Asignar] }
+                tecnico: { type: integer, description: "userId del técnico (solo con Asignar)" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/DatosInvalidos" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /ticket/gestionar/{ticket_id}:
+    post:
+      tags: [Tickets]
+      summary: Cambiar el estado del ticket
+      description: |
+        Transiciones permitidas: Abierto→Anulado/Asignado, Asignado→Anulado/En Gestión,
+        En Gestión→Anulado/Derivado/Resuelto, Derivado→En Gestión/Derivado, Resuelto→Reabierto/Cerrado, Reabierto→En Gestión.
+        - **Derivado (5)**: `empresaId`, `nroTicket` (de la empresa externa), `comentario`.
+        - **Resuelto (6)**: `resolucion` y `observacion`.
+        - **Cerrado (8)**: solo el creador; encuesta obligatoria (`calificacion`, `mensaje`).
+      parameters: [{ $ref: "#/components/parameters/TicketId" }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [nuevoEstado]
+              properties:
+                nuevoEstado: { type: integer }
+                observacion: { type: string }
+                resolucion: { type: string }
+                empresaId: { type: integer }
+                nroTicket: { type: string }
+                comentario: { type: string }
+                calificacion: { type: integer, minimum: 1, maximum: 5 }
+                mensaje: { type: string }
+                Files: { type: array, items: { type: string, format: binary } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "400": { $ref: "#/components/responses/DatosInvalidos" }
+        "401": { $ref: "#/components/responses/NoAutorizado" }
+  /ticket/modificar/{ticket_id}:
+    put:
+      tags: [Tickets]
+      summary: Modificar datos del ticket
+      description: "Requiere `MODIFICAR_TICKET`. No aplica a tickets Anulados o Cerrados."
+      parameters: [{ $ref: "#/components/parameters/TicketId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tituloTicket: { type: string }
+                tipoTicket: { type: integer }
+                prioridadTicket: { type: integer }
+                subcategoriaTicket: { type: integer }
+                ubicacionTicket: { type: integer }
+                direccion: { type: string }
+                comuna: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "406": { $ref: "#/components/responses/DatosInvalidos" }
+  /ticket/derivacion/{derivacion_id}:
+    put:
+      tags: [Tickets]
+      summary: Modificar una derivación a empresa externa
+      parameters: [{ $ref: "#/components/parameters/DerivacionId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                empresaId: { type: integer }
+                nroTicket: { type: string }
+                comentario: { type: string }
+                activo: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+    post:
+      tags: [Tickets]
+      summary: Finalizar una derivación
+      parameters: [{ $ref: "#/components/parameters/DerivacionId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /ticket/archivo/{adjunto_id}:
+    get:
+      tags: [Tickets]
+      summary: Descargar un adjunto (desde el FTP)
+      parameters:
+        - { name: adjunto_id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Archivo
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+        "404": { $ref: "#/components/responses/NoEncontrado" }
+  /ticket/solicitante:
+    get:
+      tags: [Tickets]
+      summary: Datos y ubicación sugerida de un solicitante
+      parameters:
+        - { name: correo, in: query, required: true, schema: { type: string, format: email } }
+      responses:
+        "200":
+          description: Solicitante
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ubicacion:
+                    type: object
+                    properties:
+                      modalidad: { type: string }
+                      permiteDireccion: { type: boolean }
+                      direccion: { type: string, nullable: true }
+                      comuna: { type: integer, nullable: true }
+                      sucursales: { type: array, items: { type: object } }
+                      modoSugerido: { type: string }
+  /ticket/tecnico:
+    get:
+      tags: [Tickets]
+      summary: Listar técnicos (para asignar)
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /ticket/dashboard:
+    get:
+      tags: [Tickets]
+      summary: Indicadores del dashboard
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /ticket/autocierre:
+    post:
+      tags: [Tickets]
+      summary: Cerrar automáticamente los tickets resueltos hace más de N horas
+      description: Ruta pública para tareas programadas; se protege con el header `X-Cron-Key`.
+      security: [{ apiKey: [] }]
+      parameters:
+        - { name: X-Cron-Key, in: header, required: true, schema: { type: string } }
+        - { name: simular, in: query, schema: { type: boolean }, description: "Solo informa, no cierra" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "401": { $ref: "#/components/responses/NoAutorizado" }
+
+  # ---------------------------------------------------------------- Catálogos
+  /ticket/tipoticket:
+    get:
+      tags: [Catálogos]
+      summary: Listar tipos de ticket
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    post:
+      tags: [Catálogos]
+      summary: Crear tipo de ticket
+      requestBody: { $ref: "#/components/requestBodies/TipoTicket" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "406": { $ref: "#/components/responses/DatosInvalidos" }
+  /ticket/tipoticket/{id}:
+    put:
+      tags: [Catálogos]
+      summary: Editar tipo de ticket
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody: { $ref: "#/components/requestBodies/TipoTicket" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "406": { $ref: "#/components/responses/DatosInvalidos" }
+  /categoria:
+    get:
+      tags: [Catálogos]
+      summary: Listar categorías
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    post:
+      tags: [Catálogos]
+      summary: Crear categoría
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [categoria]
+              properties:
+                categoria: { type: string }
+                color: { type: string, example: "#25336d" }
+                adminflg: { type: boolean, description: Solo visible para admin }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "406": { $ref: "#/components/responses/DatosInvalidos" }
+  /categoria/{id}:
+    put:
+      tags: [Catálogos]
+      summary: Editar categoría
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                categoria: { type: string }
+                color: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /categoria/subcategoria/{categoria_id}:
+    get:
+      tags: [Catálogos]
+      summary: Subcategorías de una categoría
+      parameters:
+        - { name: categoria_id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    post:
+      tags: [Catálogos]
+      summary: Crear subcategoría en la categoría
+      parameters:
+        - { name: categoria_id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subcategoria]
+              properties:
+                subcategoria: { type: string }
+                adminflg: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /categoria/subcategoria/{subcategoria_id}:
+    put:
+      tags: [Catálogos]
+      summary: Editar subcategoría
+      description: El mismo path con POST crea; aquí el id es el de la **subcategoría**.
+      parameters:
+        - { name: subcategoria_id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                subCat: { type: string }
+                categoriaId: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+
+  # ---------------------------------------------------------------- Empresas
+  /empresa:
+    get:
+      tags: [Empresas]
+      summary: Listar empresas externas
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    post:
+      tags: [Empresas]
+      summary: Crear empresa
+      requestBody: { $ref: "#/components/requestBodies/Empresa" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /empresa/{empresaId}:
+    put:
+      tags: [Empresas]
+      summary: Editar empresa
+      parameters:
+        - { name: empresaId, in: path, required: true, schema: { type: integer } }
+      requestBody: { $ref: "#/components/requestBodies/Empresa" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+
+  # ---------------------------------------------------------------- Sucursales
+  /sucursal:
+    get:
+      tags: [Sucursales]
+      summary: Listar sucursales
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    post:
+      tags: [Sucursales]
+      summary: Crear sucursal
+      requestBody: { $ref: "#/components/requestBodies/Sucursal" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /sucursal/{id_sucursal}:
+    put:
+      tags: [Sucursales]
+      summary: Editar sucursal
+      parameters:
+        - { name: id_sucursal, in: path, required: true, schema: { type: integer } }
+      requestBody: { $ref: "#/components/requestBodies/Sucursal" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+
+  # ---------------------------------------------------------------- Departamentos
+  /departamento:
+    get:
+      tags: [Departamentos]
+      summary: Listar departamentos
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    post:
+      tags: [Departamentos]
+      summary: Crear departamento
+      requestBody: { $ref: "#/components/requestBodies/Departamento" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /departamento/{id_departamento}:
+    put:
+      tags: [Departamentos]
+      summary: Editar departamento
+      parameters: [{ $ref: "#/components/parameters/DepartamentoId" }]
+      requestBody: { $ref: "#/components/requestBodies/Departamento" }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+  /departamento/{id_departamento}/sucursales:
+    get:
+      tags: [Departamentos]
+      summary: Sucursales vinculadas al departamento
+      parameters: [{ $ref: "#/components/parameters/DepartamentoId" }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    post:
+      tags: [Departamentos]
+      summary: Vincular una sucursal al departamento
+      parameters: [{ $ref: "#/components/parameters/DepartamentoId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sucursalId]
+              properties:
+                sucursalId: { type: integer }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+    delete:
+      tags: [Departamentos]
+      summary: Desvincular una sucursal del departamento
+      parameters:
+        - { $ref: "#/components/parameters/DepartamentoId" }
+        - { name: sucursal, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+
+  # ---------------------------------------------------------------- Mensajes
+  /message/{ticket_id}:
+    get:
+      tags: [Mensajes]
+      summary: Mensajes del chat del ticket
+      description: Solo si el usuario puede ver el ticket.
+      parameters: [{ $ref: "#/components/parameters/TicketId" }]
+      responses:
+        "200":
+          description: Mensajes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  Mensaje: { type: string }
+                  mensajes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        mensajeId: { type: integer }
+                        ticketId: { type: integer }
+                        mensaje: { type: string }
+                        fechaMensaje: { type: string }
+                        usuario:
+                          type: object
+                          properties:
+                            userId: { type: integer }
+                            nombre: { type: string }
+                        mine: { type: boolean, description: true si el mensaje es del usuario con sesión }
+                        archivos: { type: array, items: { type: object } }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+  /message:
+    post:
+      tags: [Mensajes]
+      summary: Enviar un mensaje al chat del ticket
+      description: Además de guardarlo, se emite `new_message` por Socket.IO a la sala `ticket_<id>`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [ticketId, mensaje]
+              properties:
+                ticketId: { type: integer }
+                mensaje: { type: string }
+                files: { type: array, items: { type: string, format: binary } }
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+        "403": { $ref: "#/components/responses/SinPermiso" }
+
+  # ---------------------------------------------------------------- IA
+  /ia/clasificar:
+    post:
+      tags: [IA]
+      summary: Sugerir subcategorías para un problema
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [titulo, descripcion]
+              properties:
+                titulo: { type: string, example: No puedo imprimir }
+                descripcion: { type: string, example: La impresora muestra error de papel atascado }
+                top: { type: integer, default: 3 }
+      responses:
+        "200":
+          description: Sugerencia del clasificador
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sugerir: { type: boolean, description: "true si la confianza supera el umbral" }
+                  noCorresponde: { type: boolean }
+                  sugerencia: { $ref: "#/components/schemas/Sugerencia" }
+                  alternativas: { type: array, items: { $ref: "#/components/schemas/Sugerencia" } }
+                  umbral: { type: number }
+                  modeloVersion: { type: string }
+        "401": { $ref: "#/components/responses/NoAutorizado" }
+  /ia/health:
+    get:
+      tags: [IA]
+      summary: Estado del servicio de IA
+      security: [{ apiKey: [] }]
+      responses:
+        "200": { $ref: "#/components/responses/Ok" }
+
+components:
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Valor de GATEWAY_API_KEY (.env)
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: JWT que entrega POST /auth/login
+
+  parameters:
+    TicketId: { name: ticket_id, in: path, required: true, schema: { type: integer } }
+    DerivacionId: { name: derivacion_id, in: path, required: true, schema: { type: integer } }
+    DepartamentoId: { name: id_departamento, in: path, required: true, schema: { type: integer } }
+    UserId: { name: user_id, in: path, required: true, schema: { type: integer } }
+    Id: { name: id, in: path, required: true, schema: { type: integer } }
+    FechaDesde: { name: fechaDesde, in: query, schema: { type: string, format: date } }
+    FechaHasta: { name: fechaHasta, in: query, schema: { type: string, format: date } }
+
+  requestBodies:
+    TipoTicket:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [tipoTicket]
+            properties:
+              tipoTicket: { type: string }
+              color: { type: string }
+              adminflg: { type: boolean }
+    Empresa:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [nomEmpresa]
+            properties:
+              nomEmpresa: { type: string }
+              color: { type: string }
+    Sucursal:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [nomSucursal]
+            properties:
+              nomSucursal: { type: string }
+              direccion: { type: string }
+              comuna: { type: integer }
+    Departamento:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [nombre]
+            properties:
+              nombre: { type: string }
+              tipoDepartamento: { type: string }
+
+  schemas:
+    Mensaje:
+      type: object
+      properties:
+        Mensaje: { type: string }
+        Error: { type: array, items: { type: string } }
+    Usuario:
+      type: object
+      properties:
+        rut: { type: string, example: 12345678-9 }
+        userNom: { type: string }
+        userApPat: { type: string }
+        userApMat: { type: string }
+        userMail: { type: string, format: email }
+        userTelMovil: { type: string }
+        userTelFijo: { type: string }
+        rol: { type: integer, description: "1 Administrador, 2 Supervisor, 3 Técnico, 4 Usuario" }
+        departamento: { type: integer }
+        modalidad: { type: string }
+        direccion: { type: string }
+        comuna: { type: integer }
+    Sugerencia:
+      type: object
+      nullable: true
+      properties:
+        subcatId: { type: integer }
+        subcategoria: { type: string }
+        categoriaId: { type: integer }
+        categoria: { type: string }
+        confianza: { type: number }
+
+  responses:
+    Ok:
+      description: OK
+      content:
+        application/json:
+          schema: { type: object }
+    Excel:
+      description: Archivo Excel
+      content:
+        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+          schema: { type: string, format: binary }
+    NoAutorizado:
+      description: Sin API key o sin sesión válida
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Mensaje" }
+    SinPermiso:
+      description: El usuario no tiene el permiso necesario
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Mensaje" }
+    NoEncontrado:
+      description: No existe
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Mensaje" }
+    DatosInvalidos:
+      description: Datos faltantes o inválidos
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Mensaje" }
