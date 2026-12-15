@@ -65,7 +65,9 @@ services:
     networks:
       - app-net
 
+  # IA opcional: solo se construye/levanta con el perfil "ia" (COMPOSE_PROFILES=ia en .env)
   ai-service:
+    profiles: ["ia"]
     build: ./services/ai-service
     command: flask --app run:app run --host=0.0.0.0 --port=5002 --debug
     expose:

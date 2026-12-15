@@ -45,7 +45,7 @@ tags:
   - name: Mensajes
     description: Chat de cada ticket (message-service). Los mensajes nuevos también se emiten por Socket.IO a la sala `ticket_<id>`.
   - name: IA
-    description: Clasificador de subcategorías (ai-service)
+    description: Clasificador de subcategorías (ai-service). Opcional, ver IA_HABILITADA
 
 paths:
   # ---------------------------------------------------------------- Autenticación
@@ -845,6 +845,7 @@ paths:
                   umbral: { type: number }
                   modeloVersion: { type: string }
         "401": { $ref: "#/components/responses/NoAutorizado" }
+        "503": { $ref: "#/components/responses/IaDeshabilitada" }
   /ia/health:
     get:
       tags: [IA]
@@ -852,6 +853,7 @@ paths:
       security: [{ apiKey: [] }]
       responses:
         "200": { $ref: "#/components/responses/Ok" }
+        "503": { $ref: "#/components/responses/IaDeshabilitada" }
 
 components:
   securitySchemes:
@@ -981,3 +983,9 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Mensaje" }
+    IaDeshabilitada:
+      description: "IA deshabilitada (IA_HABILITADA no es true): el gateway responde sin contactar a ai-service"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Mensaje" }
+          example: { Mensaje: El servicio de IA se encuentra deshabilitado temporalmente }

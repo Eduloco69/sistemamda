@@ -53,6 +53,7 @@ Copy-Item frontend\.env.example frontend\.env
 | `FRONTEND_URL` | `http://localhost:5001` (origen permitido por CORS) |
 | `JWT_SECRET`, `INTERNAL_API_KEY`, `GATEWAY_API_KEY`, `AI_API_KEY`, `CRON_KEY` | Claves largas y aleatorias (ver abajo) |
 | `AUTH_SERVICE`, `TICKET_SERVICE`, ... | URLs internas de Docker; no cambiarlas |
+| `IA_HABILITADA`, `COMPOSE_PROFILES` | IA opcional, ver [Inteligencia artificial (opcional)](#inteligencia-artificial-opcional) |
 
 **`frontend/.env`**:
 
@@ -113,6 +114,25 @@ docker compose -f docker-compose.prod.yml up --build -d
 
 En producción los servicios corren con gunicorn, sin volúmenes de código, y el frontend se sirve compilado.
 El gateway (5011) y el frontend (5001) solo escuchan en `127.0.0.1`: se publican con un proxy inverso (IIS, nginx...).
+
+## Inteligencia artificial (opcional)
+
+El clasificador (`ai-service`) es opcional. El resto del sistema (login, usuarios, tickets, mensajes,
+notificaciones) no depende de él y la creación manual de tickets funciona igual.
+
+| Modalidad | `.env` | Efecto |
+|---|---|---|
+| **Sin IA** (por defecto) | `IA_HABILITADA=false` y sin `COMPOSE_PROFILES` | `ai-service` no se construye ni se levanta; `/ia/*` responde `503` "El servicio de IA se encuentra deshabilitado temporalmente" |
+| **Con IA** | `IA_HABILITADA=true` y `COMPOSE_PROFILES=ia` | Se construye y levanta `ai-service`; el gateway reenvía `/ia/*` |
+
+El asistente (`/asistente`) solo lo ven los roles con el permiso `VER_CHATBOT`. Si la IA está deshabilitada y
+alguien lo usa, pide elegir la categoría manualmente.
+
+Para habilitar la IA (el build descarga el modelo desde Hugging Face, así que necesita salida HTTPS):
+
+1. En `.env`: `IA_HABILITADA=true` y `COMPOSE_PROFILES=ia` (y `AI_API_KEY` con una clave larga).
+2. `docker compose -f docker-compose.prod.yml up --build -d --force-recreate`
+3. Asignar `VER_CHATBOT` a los roles que deban usar el asistente (cerrar sesión y volver a entrar).
 
 ## 5. Primer uso
 

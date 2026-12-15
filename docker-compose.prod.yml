@@ -55,7 +55,9 @@ services:
     networks:
       - app-net
 
+  # IA opcional: solo se construye/levanta con el perfil "ia" (COMPOSE_PROFILES=ia en .env)
   ai-service:
+    profiles: ["ia"]
     build: ./services/ai-service
     expose:
       - "5002"
